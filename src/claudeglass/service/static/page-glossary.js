@@ -420,9 +420,9 @@ var CARD_NUMBERS = {
     // format.js's money() falls back to list-price dollars until the
     // usage-limit readings give a share of the weekly limit.
     if (units.share_per_usd === null || units.share_per_usd === undefined) {
-      return "You're on a Pro or Max plan. Amounts here show as list-price equivalents until your usage-limit readings are logged, then as a share of your weekly limit.";
+      return "You're on a Pro, Max or Ultra plan. Amounts here show as list-price equivalents until your usage-limit readings are logged, then as a share of your weekly limit.";
     }
-    return "You're on a Pro or Max plan, so amounts here show as a share of your weekly usage limit, with the list-price equivalent alongside.";
+    return "You're on a Pro, Max or Ultra plan, so amounts here show as a share of your weekly usage limit, with the list-price equivalent alongside.";
   },
 };
 

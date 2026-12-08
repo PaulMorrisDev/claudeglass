@@ -30,7 +30,7 @@ come in from `cli.py` (`_setup_flow_inputs`), so neither module imports
 
 In short, `init` asks four things:
 
-1. how you pay: `1` a plan (Pro, Max, Team or Enterprise), with amounts
+1. how you pay: `1` a plan (Pro, Max, Ultra, Team or Enterprise), with amounts
    shown as a share of your usage limits, or `2` an API key, with
    amounts in dollars;
 2. whether to connect to Claude Code: a SessionStart hook in

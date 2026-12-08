@@ -147,7 +147,7 @@ EXPECTATIONS: tuple[tuple[str, str], ...] = (
     ),
     (
         "Amounts are list-price equivalents",
-        "Costs are worked out from each model's list price. On a Pro or Max plan you don't pay per token, so they "
+        "Costs are worked out from each model's list price. On a Pro, Max or Ultra plan you don't pay per token, so they "
         "show as a share of your weekly limit when the statusline has recorded limit readings.",
     ),
     (

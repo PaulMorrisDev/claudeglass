@@ -5867,7 +5867,9 @@ TABLE_COPY: dict[str, TableCopy] = {
         help=Help(
             shows="The last context size your status line logged for each session. These are Claude Code's "
             "own numbers, not estimates.",
-            read="\"Used\" is how full the context window was at the last status line update. The table stays "
+            read="\"Used\" is how full the context was at the last status line update. From Claude Code "
+            "2.1.336 it is a share of the auto-compact window, as /context shows it. Before that it was a "
+            "share of the model's whole context window. The table stays "
             "empty until you install the status line logger. The desktop app doesn't run status lines, so its "
             "sessions leave the table empty either way.",
             act="If sessions often end near full, start a new session for each new task instead of carrying "
@@ -5877,7 +5879,11 @@ TABLE_COPY: dict[str, TableCopy] = {
             "session": ("", "The session's id."),
             "used_tokens": ("Last context size", "Tokens in the context window at the last status line update."),
             "context_window_size": ("Context window", "The model's context window, in tokens."),
-            "used_percentage": ("Used", "How full the context window was, in %."),
+            "used_percentage": (
+                "Used",
+                "How full the context was, in %: of the auto-compact window from Claude Code 2.1.336, "
+                "of the model's context window before.",
+            ),
         },
     ),
 }

@@ -146,21 +146,21 @@ SETTING_TEXT: dict[str, tuple[str, str, str]] = {
     "promptCacheTtl": (
         "How long the main session's cache is kept between replies: 5 minutes or 1 hour.",
         "A 1-hour cache costs more to write, so it only pays off when you often pause for more than 5 minutes.",
-        "Needs Claude Code 2.1.242 or later. Left unset, a Pro or Max plan gets 1 hour within plan usage and "
-        "5 minutes once it draws on extra usage credits; a value set here applies either way.",
+        "Needs Claude Code 2.1.242 or later. Left unset, a Pro, Max or Ultra plan gets 1 hour within plan usage and "
+        "5 minutes once it draws on usage credits; a value set here applies either way.",
     ),
     "subagentPromptCacheTtl": (
         "How long every subagent's cache is kept between replies: 5 minutes or 1 hour. It also covers "
         "workflow agents, teammates and compaction.",
         "A 1-hour cache costs more to write, so it only pays off when subagents often wait more than 5 minutes.",
         "Needs Claude Code 2.1.242 or later. Claude Code uses it before any agent file's cacheTtl, and it "
-        "still applies while a Pro or Max plan draws on extra usage credits.",
+        "still applies while a Pro, Max or Ultra plan draws on usage credits.",
     ),
     "experimental.cacheTtl": (
         "How long this agent's cache is kept between replies: 5 minutes or 1 hour.",
         "A 1-hour cache costs more to write, so it only pays off when this agent often waits more than 5 minutes.",
-        "Needs Claude Code 2.1.248 or later. A 1-hour lifetime is ignored while a Pro or Max plan is using "
-        "extra usage credits.",
+        "Needs Claude Code 2.1.248 or later. A 1-hour lifetime is ignored while a Pro, Max or Ultra plan is using "
+        "usage credits.",
     ),
 }
 
@@ -640,7 +640,7 @@ _WORKFLOW_EXPLAINER: dict[str, tuple[str, str, str]] = {
         "names, at user or project scope depending on where it is already set.",
         "A 1-hour cache costs more to write than a 5-minute one, so it only pays off when replies "
         "are often more than 5 minutes apart; a 1-hour lifetime in an agent file is also ignored while a "
-        "Pro or Max plan is drawing on extra usage credits.",
+        "Pro, Max or Ultra plan is drawing on usage credits.",
         "Set the TTL key back to its previous value (Claude Code shows the change before saving it, and "
         "claudeglass apply --revert undoes a change made with apply).",
     ),

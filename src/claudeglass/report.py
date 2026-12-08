@@ -1324,19 +1324,30 @@ def _apply_autocompact_pct_override(configured_window: int, snap: Snapshot) -> i
 
 
 def _window_at_start(
-    first_ts: str | None, snapshots: list[Snapshot] | None, project_key: tuple[str, ...] | str | None
+    first_ts: str | None,
+    snapshots: list[Snapshot] | None,
+    project_key: tuple[str, ...] | str | None,
+    model: str | None = None,
 ) -> int | None:
     """The auto-compact window a session ran under: the one its own project's
     snapshot in force when it started sets (``CLAUDE_CODE_AUTO_COMPACT_WINDOW``
     beating the setting, less any ``CLAUDE_AUTOCOMPACT_PCT_OVERRIDE``), found
     by ``snapshots.snapshot_for`` with the hashed project keys so another
-    project's settings never leak in. ``None`` when there is no snapshot, the
-    session began before the first one, or it sets no window."""
+    project's settings never leak in. ``model``, the session's first model,
+    lets a window saved for it with ``/autocompact`` decide. ``None`` when
+    there is no snapshot, the session began before the first one, or it sets
+    no window (or ``auto``: Claude Code then picks one for the model,
+    ``pricing.default_compact_window``)."""
     snap = snapshots_mod.snapshot_for(first_ts, snapshots, project_key) if snapshots else None
     if snap is None:
         return None
-    value = snapshots_mod.auto_compact_window(snap)
+    value = snapshots_mod.auto_compact_window(snap, model)
     return None if value is None else _apply_autocompact_pct_override(value, snap)
+
+
+def _first_model(result: TranscriptResult) -> str | None:
+    """The model of a transcript's first real reply, or ``None``."""
+    return next((t.model for t in result.turns if t.model and not t.is_synthetic), None)
 
 
 #: Later than any snapshot, so ``snapshot_for`` finds a project's newest.
@@ -1785,7 +1796,9 @@ def build_report(
         record.project_key = snapshots_mod.snapshot_project_keys(bundle.slug)
         record.profile_id = snapshots_mod.profile_for(record.first_ts, profile_marks, record.session_id)
         session_snapshot_key[record.session_id] = record.project_key
-        snapshot_windows[record.session_id] = _window_at_start(record.first_ts, snapshots, record.project_key)
+        snapshot_windows[record.session_id] = _window_at_start(
+            record.first_ts, snapshots, record.project_key, _first_model(top)
+        )
 
         features = _extract_workstyle_features(top, subs, bundle.workflows)
         archetype, _evidence = workstyle.detect_archetype(features)
@@ -2603,12 +2616,15 @@ def _scorecard_context_window(rs: recache.RecacheStats, all_turns: list[Turn], p
     the most main-session priced turns (each session's own, as it started).
     Against the model's own 1,000,000-token window a session that ran under
     a 400,000 window would rate "good" at a p90 that is nearly its whole
-    window. With no snapshot recording a window, the model's own window
-    (:func:`_representative_context_window`) stands in."""
+    window. A session with no window set ran under the one Claude Code picks
+    for its model (``recache.window_in_force``: 400,000 on current 1M models
+    from Claude Code 2.1.334). With no window known for any, the model's own
+    window (:func:`_representative_context_window`) stands in."""
     covered: dict[int, int] = {}
     for record in rs.records:
-        if record.agent_type == "top-level" and record.compact_window:
-            covered[record.compact_window] = covered.get(record.compact_window, 0) + 1
+        window = recache.window_in_force(record, pricing) if record.agent_type == "top-level" else None
+        if window:
+            covered[window] = covered.get(window, 0) + 1
     if covered:
         return max(covered, key=lambda window: (covered[window], window))
     return _representative_context_window(all_turns, pricing)

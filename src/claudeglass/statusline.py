@@ -72,7 +72,9 @@ The row's own ``window`` column is the sentinel ``"context_window"`` (never
 one of :data:`tools.log_usage.WINDOW_NAMES`, so a plain
 ``log_usage.load_usage_log`` read of the file is unaffected) and its
 ``used_percentage`` column carries ``context_window.used_percentage``
-when present. A row is appended only when it differs from the last
+when present: a share of the auto-compact window from Claude Code 2.1.336,
+of the model's whole context window (``context_window_size``) before. A
+row is appended only when it differs from the last
 ``"context_window"`` row already in the file (same dedupe intent as
 ``log_usage.append_rows``, reimplemented locally since that function's
 own dedupe key doesn't cover these new columns).

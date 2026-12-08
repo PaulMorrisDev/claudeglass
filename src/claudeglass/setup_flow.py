@@ -48,7 +48,7 @@ _SERVICE_WORDS = {"windows": "a Scheduled Task", "linux": "a systemd user servic
 _BILLING_CHOICES = {"1": "subscription", "2": "api"}
 _BILLING_DEFAULTS = {"subscription": "1", "api": "2", "auto": "auto"}
 _BILLING_REVIEW = {
-    "subscription": "a plan (Pro, Max, Team or Enterprise), so amounts show as a share of your usage limits",
+    "subscription": "a plan (Pro, Max, Ultra, Team or Enterprise), so amounts show as a share of your usage limits",
     "api": "an API key, so amounts show in dollars",
     "auto": "worked out from your usage-limit readings",
 }
@@ -186,7 +186,7 @@ def _ask_billing(
         return value
     stdout.write(
         "\nHow do you pay for Claude Code?\n"
-        "  1  A plan (Pro, Max, Team or Enterprise): amounts show as a share of your usage limits.\n"
+        "  1  A plan (Pro, Max, Ultra, Team or Enterprise): amounts show as a share of your usage limits.\n"
         "  2  An API key: amounts show in dollars.\n"
     )
     default = _BILLING_DEFAULTS.get(saved or "")

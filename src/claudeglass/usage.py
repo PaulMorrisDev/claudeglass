@@ -294,7 +294,7 @@ def build_section(corpus: Corpus, pricing: Pricing, config: Config) -> Section:
                 ],
                 rows=[],
                 notes=[
-                    "Skipped: five-hour blocks exist only on a Pro or Max plan, "
+                    "Skipped: five-hour blocks exist only on a Pro, Max or Ultra plan, "
                     "and your billing is set to the API."
                 ],
             )

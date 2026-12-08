@@ -171,8 +171,18 @@ export type GlassSnap = {
    */
   surfaceAskedAt: number | null
   reading: GlassContextReading | null
+  /** What the session has cost so far, in USD, as Claude Code totals it: from 2.1.325 its mods' model calls are in it. */
   cost: number | null
+  /**
+   * What the session had cost when the reply being worked on began, less the mod's own model calls (`ownUsd`): the base
+   * the reply's cost is measured from.
+   */
   turnStartCost: number | null
+  /**
+   * What the mod's own model calls (/glass tighten, the Checkpoint's model check) have cost this session, in USD, priced
+   * from their usage. Counted only where Claude Code's cost takes them in (2.1.325 or later): a reply's cost leaves them out.
+   */
+  ownUsd: number
   fiveHour: { pct: number; resetsAt: string | null } | null
   /** True once the 5-hour limit has been reached. */
   limitHit: boolean
@@ -199,6 +209,13 @@ export type GlassSnap = {
   history: number[]
   replies: number
   lastTs: number | null
+  /**
+   * When Claude Code says the main conversation's prompt cache expires (ms, `$.clock.now()`'s time), from the
+   * `promptCache` figures it reports from 2.1.333; null when it reports none, and the countdown runs from `lastTs`.
+   */
+  cacheEndsAt: number | null
+  /** The cache lifetime Claude Code reports, in seconds (300 or 3600); null when it reports none, and the settings' is used. */
+  cacheTtl: number | null
   compactions: GlassCompaction[]
   pendingCompaction: boolean
   toolKept: number

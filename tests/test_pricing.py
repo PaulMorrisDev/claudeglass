@@ -21,6 +21,8 @@ from claudeglass.pricing import (
     PricingError,
     ResolvedRates,
     cache_read_savings_usd,
+    claude_code_version,
+    default_compact_window,
     effective_rates,
     load_packaged_pricing,
     load_pricing,
@@ -53,6 +55,7 @@ REQUIRED_PACKAGED_MODEL_IDS = {
     "claude-haiku-5-5",
     "claude-mythos-5-2",
     "claude-mythos-5-1",
+    "claude-mythos-5",
     "claude-3-5-haiku-20241022",
     "claude-3-5-sonnet-20241022",
     "claude-3-7-sonnet-20250219",
@@ -88,7 +91,7 @@ def _turn(**overrides) -> model.Turn:
 
 def test_packaged_default_loads():
     pricing = load_pricing()
-    assert pricing.version == "2026-11-12"
+    assert pricing.version == "2026-12-08"
     assert pricing.currency == "USD"
     assert pricing.sha256
     assert len(pricing.sha8) == 8
@@ -107,7 +110,7 @@ def test_packaged_default_covers_every_required_model_id():
 def test_packaged_default_currency_and_version_surfaced():
     pricing = load_pricing()
     assert pricing.currency == "USD"
-    assert pricing.version == "2026-11-12"
+    assert pricing.version == "2026-12-08"
     assert pricing.source_url
 
 
@@ -703,6 +706,7 @@ def test_packaged_legacy_ids_have_no_geo_multiplier():
         "claude-fable-5",
         "claude-mythos-5-2",
         "claude-mythos-5-1",
+        "claude-mythos-5",
         "claude-opus-5-5",
         "claude-opus-5",
         "claude-opus-4-8",
@@ -714,7 +718,7 @@ def test_packaged_legacy_ids_have_no_geo_multiplier():
     ],
 )
 def test_packaged_1m_context_models(model_id):
-    # D2/D4/COV-12/V24: Fable 5.2, 5.1 and 5, Mythos 5.2 and 5.1, Sonnet
+    # D2/D4/COV-12/V24: Fable 5.2, 5.1 and 5, Mythos 5.2, 5.1 and 5, Sonnet
     # 5.5, Sonnet 5, Sonnet 4.6 and Opus 4.6+ have a native 1M token
     # context window.
     pricing = load_pricing()
@@ -1653,3 +1657,94 @@ def test_the_packaged_card_loads_without_a_config_or_a_path(tmp_path, monkeypatc
     assert {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5-20251001"} <= set(packaged.models)
     assert "packaged default" in packaged.path
     assert load_packaged_pricing() is packaged
+
+
+# -- the auto-compact window Claude Code picks when none is set ----------------
+
+#: docs/en/model-config, "Default auto-compact thresholds": "the Fable models,
+#: Sonnet 5 and later, Haiku 5.5, and Opus 4.7 and later", plus the Mythos
+#: models, also current and natively 1M.
+_AUTO_400K_MODEL_IDS = {
+    "claude-mythos-5-2", "claude-mythos-5-1", "claude-mythos-5",
+    "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+    "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7",
+    "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5",
+}
+
+
+def test_the_packaged_card_gives_current_1m_models_a_400k_auto_window():
+    pricing = load_packaged_pricing()
+
+    with_auto = {mid for mid, rates in pricing.models.items() if rates.auto_compact_window_tokens is not None}
+
+    assert with_auto == _AUTO_400K_MODEL_IDS
+    assert {pricing.models[mid].auto_compact_window_tokens for mid in with_auto} == {400_000}
+    # The 4.6 models have a 1M window but no 400K auto: they compact at their whole window.
+    assert pricing.models["claude-opus-4-6"].auto_compact_window_tokens is None
+    assert pricing.models["claude-sonnet-4-6"].auto_compact_window_tokens is None
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("2.1.334", 400_000),
+        ("2.1.339", 400_000),
+        ("2.2.0", 400_000),
+        # Before 2.1.334, "auto" was the model's whole window.
+        ("2.1.333", 1_000_000),
+        ("2.0.99", 1_000_000),
+        # No readable version: only a session known to be newer is held to 400K.
+        (None, 1_000_000),
+        ("unknown", 1_000_000),
+    ],
+)
+def test_the_default_window_follows_the_claude_code_version(version, expected):
+    rates = load_packaged_pricing().models["claude-opus-5-5"]
+
+    assert default_compact_window(rates, version) == expected
+
+
+def test_the_default_window_is_the_whole_window_for_a_model_without_an_auto_window():
+    pricing = load_packaged_pricing()
+
+    assert default_compact_window(pricing.models["claude-sonnet-4-6"], "2.1.339") == 1_000_000
+    assert default_compact_window(pricing.models["claude-haiku-4-5-20251001"], "2.1.339") == 200_000
+    assert default_compact_window(None, "2.1.339") is None
+
+
+def test_claude_code_version_reads_the_leading_three_numbers():
+    assert claude_code_version("2.1.339") == (2, 1, 339)
+    assert claude_code_version("2.1.339-beta.1") == (2, 1, 339)
+    assert claude_code_version("") is None
+    assert claude_code_version(None) is None
+    assert claude_code_version("v2") is None
+
+
+@pytest.mark.parametrize("value", ["400000.5", '"400k"', "true", "50000", "2000000"])
+def test_a_bad_auto_compact_window_on_the_rate_card_is_refused(tmp_path, value):
+    text = (FIXTURES / "pricing_min.toml").read_text(encoding="utf-8").replace(
+        '[models."claude-widget-9"]\naliases = ["widget", "widget[1m]"]',
+        '[models."claude-widget-9"]\naliases = ["widget", "widget[1m]"]\ncontext_window_tokens = 1000000\n'
+        f"auto_compact_window_tokens = {value}",
+    )
+    custom = tmp_path / "custom.toml"
+    custom.write_text(text, encoding="utf-8")
+
+    with pytest.raises(PricingError, match="auto_compact_window_tokens"):
+        load_pricing(path=custom)
+
+
+def test_mythos_5_is_priced_at_fable_5_rates_and_both_take_the_us_uplift():
+    # The pricing page, 2026-12-08: both $10 / $12.50 / $20 / $1 / $50, and
+    # "for Claude 4.6 and later models, using inference_geo: "us" applies a 1.1x
+    # pricing multiplier".
+    pricing = load_packaged_pricing()
+    mythos, fable = pricing.models["claude-mythos-5"], pricing.models["claude-fable-5"]
+
+    for rates in (mythos, fable):
+        assert (rates.input, rates.output, rates.cache_write_5m, rates.cache_write_1h, rates.cache_read) == (
+            10.0, 50.0, 12.5, 20.0, 1.0,
+        )
+        assert rates.geo_multipliers == {"us": 1.1}
+        assert rates.fast is None
+    assert pricing.resolve_model("claude-mythos-5").canonical_id == "claude-mythos-5"

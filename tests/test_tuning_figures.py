@@ -244,7 +244,7 @@ def test_a_model_id_becomes_a_packaged_rate_card_id_or_other(model, word):
 
 def test_the_model_words_are_the_packaged_cards_ids_and_a_users_own_row_never_becomes_one(tmp_path):
     assert tuning.MODEL_WORDS == (*sorted(pricing_mod.load_packaged_pricing().models), "other")
-    assert len(tuning.MODEL_WORDS) == 26
+    assert len(tuning.MODEL_WORDS) == 27
     card = tmp_path / "pricing.toml"
     card.write_text(
         '''version = "2099-01-01-test"

@@ -12,6 +12,7 @@ import { priceUsage, ratesFor } from './lib/pricing.js'
 import { emptySnap, soundSnap } from './live'
 import { soundSettings } from './settings'
 import { onTurnEnd } from './track'
+import { ttlOf } from './view'
 
 // Compaction review, the event side. Before a summary: the keep list follows the
 // conversation (in $.state, for the page and the band). At a summary of the main
@@ -191,7 +192,7 @@ export const register: Register = on => {
         const snap = soundSnap(await read($, snapAtom))
         const settings = soundSettings(await read($, settingsAtom))
         const rates = result.usage === undefined ? null : ratesFor(settings.models, snap.model)
-        const usd = result.usage === undefined || rates === null ? null : priceUsage(rates, result.usage, settings.ttl)
+        const usd = result.usage === undefined || rates === null ? null : priceUsage(rates, result.usage, ttlOf(snap, settings))
         detail = { before: result.tokensBefore ?? null, after: result.tokensAfter ?? null, amount: usd === null ? null : amountOfAfterAbout(usd, snap, settings) }
       }
       const line = boundaryLine(done.counts, saidTotal(done.reviewed.items), detail)

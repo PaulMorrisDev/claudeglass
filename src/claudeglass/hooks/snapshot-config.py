@@ -293,7 +293,6 @@ _ENV_NAME_PREFIXES = ("ANTHROPIC_", "CLAUDE_", "OTEL_")
 _ENV_EXTRA_NAMES = frozenset(
     {
         "MAX_THINKING_TOKENS",
-        "DISABLE_NON_ESSENTIAL_MODEL_CALLS",
         "MAX_MCP_OUTPUT_TOKENS",
         "BASH_MAX_OUTPUT_LENGTH",
         "DISABLE_PROMPT_CACHING",
@@ -326,6 +325,27 @@ _ENV_NUMERIC_CAP_NAMES = frozenset(
         "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
     }
 )
+
+#: A whole number, or one with a ``k`` (thousands) or ``M`` (millions)
+#: suffix: CLAUDE_CODE_AUTO_COMPACT_WINDOW takes "200k" and "1M" from
+#: Claude Code 2.1.304, and every numeric variable does from 2.1.339.
+_ENV_NUMBER_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([kKmM]?)\s*$")
+
+
+def parse_env_number(raw: str | None) -> int | None:
+    """An environment variable's numeric value, as Claude Code reads it:
+    ``"400000"``, ``"400k"`` and ``"0.4M"`` are all 400,000. ``None`` when
+    unset or not a number (Claude Code ignores such a value too). A decimal
+    is accepted only with a suffix, as a plain count stays whole."""
+    match = _ENV_NUMBER_RE.match(raw or "")
+    if match is None:
+        return None
+    number, suffix = match.groups()
+    if not suffix:
+        return int(number) if number.isdigit() else None
+    scale = 1_000 if suffix in "kK" else 1_000_000
+    return round(float(number) * scale)
+
 
 #: Settings layers, precedence high to low (plan "Configuration layers"
 #: section). Matches the ``scope`` vocabulary CLAUDE.md/A6 use elsewhere
@@ -501,8 +521,10 @@ def _redact_attribution(value) -> dict:
 def _redact_model_settings(value) -> dict:
     """``modelSettings``: for each model id it names, only its
     ``effortLevel`` override (a short safe enum-like string, same posture
-    as the top-level ``effortLevel`` scalar) -- never any other sub-key a
-    future Claude Code version might add per model, which is left out
+    as the top-level ``effortLevel`` scalar) and its ``autoCompactWindow``
+    (a number of tokens or ``"auto"``, where ``/autocompact`` saves a
+    model's window; kept only when it has one) -- never any other sub-key
+    a future Claude Code version might add per model, which is left out
     entirely rather than guessed at (same minimal posture as
     ``_redact_attribution``). Model ids are clipped like any other
     user-supplied name (``_clip_name``), not treated as free text."""
@@ -513,7 +535,11 @@ def _redact_model_settings(value) -> dict:
         if not isinstance(entry, dict):
             continue
         effort = entry.get("effortLevel")
-        out[_clip_name(model_id)] = {"effortLevel": effort if isinstance(effort, str) else None}
+        kept: dict = {"effortLevel": effort if isinstance(effort, str) else None}
+        window = entry.get("autoCompactWindow")
+        if window == "auto" or (isinstance(window, (int, float)) and not isinstance(window, bool)):
+            kept["autoCompactWindow"] = window if window == "auto" else int(window)
+        out[_clip_name(model_id)] = kept
     return out
 
 
@@ -1826,13 +1852,9 @@ def build_snapshot(
     )
     env_numeric_caps: dict = {}
     for name in sorted(_ENV_NUMERIC_CAP_NAMES):
-        raw_value = os.environ.get(name)
-        if raw_value is None:
-            continue
-        try:
-            env_numeric_caps[name] = int(raw_value)
-        except ValueError:
-            continue
+        value = parse_env_number(os.environ.get(name))
+        if value is not None:
+            env_numeric_caps[name] = value
 
     # Schema 2: settings layers / effective config / effective agents.
     raw_settings_by_layer = {

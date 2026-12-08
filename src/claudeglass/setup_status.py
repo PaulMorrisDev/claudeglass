@@ -84,7 +84,7 @@ def _billing(config_dir: Path) -> SetupItem:
             essential=True,
         )
     if saved == "subscription":
-        return SetupItem("billing", label, "ok", "A plan (Pro, Max, Team or Enterprise): amounts show as a share of your usage limits.")
+        return SetupItem("billing", label, "ok", "A plan (Pro, Max, Ultra, Team or Enterprise): amounts show as a share of your usage limits.")
     if saved == "api":
         return SetupItem("billing", label, "ok", "An API key: amounts show in dollars.")
     if config.billing == "subscription":

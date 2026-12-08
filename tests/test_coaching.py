@@ -2820,7 +2820,14 @@ def test_the_catalogue_carries_the_go_ahead_pattern_and_the_lists_the_hook_and_t
     assert tuple(coaching["resume_prefixes"]) == cat.RESUME_PREFIXES == HOOK._resume_prefixes()
     # The usage-limit lines the cold-return rule looks for are the ones the parser names.
     assert tuple(coaching["limit_line_prefixes"]) == cat.LIMIT_LINE_PREFIXES
-    assert cat.LIMIT_LINE_PREFIXES == (cat.SESSION_LIMIT_PREFIX, cat.WEEKLY_LIMIT_PREFIX)
+    assert cat.LIMIT_LINE_PREFIXES == (
+        cat.SESSION_LIMIT_PREFIX,
+        cat.FIVE_HOUR_LIMIT_PREFIX,
+        cat.WEEKLY_LIMIT_PREFIX,
+        *cat.FABLE_LIMIT_PREFIXES,
+    )
+    for prefix in cat.LIMIT_LINE_PREFIXES:
+        assert events.classify_synthetic_text(prefix + " · resets 3pm") in {"session_limit", "weekly_limit"}, prefix
     assert events.classify_synthetic_text(_SESSION_LIMIT) == "session_limit"
     assert events.classify_synthetic_text(_WEEKLY_LIMIT) == "weekly_limit"
     # One list of the tools that launch a subagent, for the hook, the status line and the parser.

@@ -275,7 +275,7 @@ function conversationSummaryRule() {
 }
 
 function billingModeRule() {
-  return "Amounts here follow your billing: a share of your weekly usage limit on a Pro or Max plan, or money on pay-per-token billing.";
+  return "Amounts here follow your billing: a share of your weekly usage limit on a Pro, Max or Ultra plan, or money on pay-per-token billing.";
 }
 
 var CARD_RULES = {

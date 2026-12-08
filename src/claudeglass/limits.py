@@ -1405,9 +1405,10 @@ def _hit_kind_table(rows: list[LimitTypeStats]) -> Table:
         ],
         rows=table_rows,
         notes=[
-            "5-hour session limit: \"You've hit your session limit\" (the "
-            "rolling 5-hour window). Weekly limit: \"You've hit your "
-            "weekly limit\".",
+            "5-hour session limit: \"You've hit your 5-hour limit\", or "
+            "\"session limit\" before Claude Code 2.1.312 (the rolling 5-hour "
+            "window). Weekly limit: \"You've hit your weekly limit\", or the "
+            "weekly limit on Fable models.",
         ],
     )
 

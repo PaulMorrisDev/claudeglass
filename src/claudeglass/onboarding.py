@@ -269,6 +269,7 @@ BILLING_WORDS = {
     "auto": "auto",
     "pro": "subscription",
     "max": "subscription",
+    "ultra": "subscription",
     "team": "subscription",
     "enterprise": "subscription",
     "plan": "subscription",
@@ -362,7 +363,7 @@ def gather_answers(
 
     billing_raw = _ask(
         "billing",
-        "How do you pay for Claude Code? Type subscription for a Pro, Max, Team or Enterprise plan, "
+        "How do you pay for Claude Code? Type subscription for a Pro, Max, Ultra, Team or Enterprise plan, "
         "api to pay per token with an API key, or auto to let this tool work it out",
         detection.saved_billing or existing.billing,
         answers_data=answers_data,

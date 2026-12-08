@@ -514,7 +514,7 @@ function buildSessionDetail(container, session) {
     ["Project", el("span", { title: session.slug || "", text: projectName(session.slug) })],
     ["Where it ran", session.source || "This computer"],
     ["Kind of session", session.archetype || "-"],
-    ["Billing", session.billing_mode === "subscription" ? "Pro or Max plan" : session.billing_mode === "api" ? "Pay per token (API)" : session.billing_mode || "-"],
+    ["Billing", session.billing_mode === "subscription" ? "Pro, Max or Ultra plan" : session.billing_mode === "api" ? "Pay per token (API)" : session.billing_mode || "-"],
     ["Profile", session.profile_id || "None"],
   ].forEach(function (pair) {
     facts.appendChild(el("dt", { text: pair[0] }));

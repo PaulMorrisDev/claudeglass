@@ -245,3 +245,24 @@ export function sendCost(rates, contextTokens, isWarm, ttlSeconds) {
   var tokens = count(contextTokens);
   return priceUsage(rates, isWarm ? { cache_read_input_tokens: tokens } : { cache_creation_input_tokens: tokens }, ttlSeconds);
 }
+
+/** The Claude Code release whose session cost first counts a mod's own model calls. */
+var MOD_CALLS_COUNTED_SINCE = [2, 1, 325];
+
+/**
+ * Whether a Claude Code version (`$.session.version()`'s: "2.1.339", or
+ * "2.1.339-dev..." for a development build) counts a mod's own model calls
+ * in the session's cost, as it does from 2.1.325. False for a version that
+ * can't be read.
+ * @param {*} version
+ * @returns {boolean}
+ */
+export function countsModCalls(version) {
+  var match = typeof version === "string" ? /^\s*(\d+)\.(\d+)\.(\d+)/.exec(version) : null;
+  if (match === null) return false;
+  for (var i = 0; i < 3; i++) {
+    var part = parseInt(match[i + 1], 10);
+    if (part !== MOD_CALLS_COUNTED_SINCE[i]) return part > MOD_CALLS_COUNTED_SINCE[i];
+  }
+  return true;
+}

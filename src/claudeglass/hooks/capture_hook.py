@@ -502,8 +502,9 @@ def build_tool_note(catalogue: dict, metric_id: str) -> str:
 def _in_subagent(payload: dict) -> bool:
     """Whether a SessionStart payload itself says it comes from a
     subagent's compaction: an ``agent_id``, or a transcript inside a
-    ``subagents`` folder. Claude Code sends neither today for a subagent's
-    compaction, which names the main session's transcript, so
+    ``subagents`` folder. Claude Code 2.1.323 and later send ``agent_id``
+    (and ``agent_type``) with a subagent's post-compaction SessionStart.
+    Older versions send neither and name the main session's transcript, so
     :func:`session_scope` also asks :func:`_subagent_compacted`.
 
     A subagent transcript always sits somewhere under the session's

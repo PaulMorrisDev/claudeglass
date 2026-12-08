@@ -7,7 +7,7 @@ product
 ## Users
 
 Developers who use Claude Code every day, in the terminal or in the
-Claude Desktop app's Code tab, on API billing or a Pro or Max
+Claude Desktop app's Code tab, on API billing or a Pro, Max or Ultra
 subscription. They want to spend fewer tokens (or less of their usage
 limit) without slowing down.
 

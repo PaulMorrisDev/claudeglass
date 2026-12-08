@@ -1,7 +1,7 @@
-version = "2026-11-12"
+version = "2026-12-08"
 currency = "USD"
 source_url = "https://platform.claude.com/docs/en/about-claude/pricing"
-retrieved = "2026-10-30"
+retrieved = "2026-12-08"
 notes = """
 Manually curated USD list prices, per million tokens, read from the
 Claude pricing page on the date above. Never fetched automatically (see
@@ -20,19 +20,26 @@ them for anything other than relative comparisons.
 # below) deliberately carry no [models.<id>.geo_multipliers] table —
 # that's the asymmetry documented here, not an omission to fix.
 
-# Context-window rule (D2/D4/COV-12): Mythos 5.2, Mythos 5.1, Fable 5.2,
-# Fable 5.1, Fable 5,
+# Context-window rule (D2/D4/COV-12): the Mythos and Fable models,
 # Sonnet 5.5, Sonnet 5, Sonnet 4.6, Haiku 5.5 and Opus 4.6+ have a
 # native 1M token context window (docs/en/model-config; the 4.6 models
 # need no beta header). Those models set context_window_tokens =
 # 1000000 below; every other model omits the key and gets pricing.py's
 # 200,000-token default, the window every earlier generation shipped
-# with. Claude Code itself compacts a 1M-window session before the
-# window fills, at about 967K tokens by default, or at autoCompactWindow
-# minus 33K when that setting is on (a 400K window compacts at about
-# 367K) — callers that need that trigger point derive it from this field
-# (see ModelRates.context_window_tokens's docstring) rather than a
-# second hard-coded constant.
+# with.
+#
+# Auto-compact rule: Claude Code compacts 33K tokens below the
+# auto-compact window. With no window set it picks one per model (its
+# "auto" setting). From Claude Code 2.1.334 that is 400K on current
+# native-1M models: "the Fable models, Sonnet 5 and later, Haiku 5.5,
+# and Opus 4.7 and later" (docs/en/model-config, "Default auto-compact
+# thresholds"), plus the Mythos models, also current and native 1M.
+# Those set auto_compact_window_tokens = 400000, so their sessions
+# compact at about 367K tokens. Every other model, and every session on
+# an earlier Claude Code, compacts at its whole window less 33K (about
+# 967K on a 1M window). pricing.default_compact_window applies the rule.
+# The 2.1.334 change reached accounts gradually ("rolling out"), so a
+# session's own summaries are the better guide where they exist.
 
 # --- Mythos -----------------------------------------------------------
 
@@ -48,6 +55,7 @@ cache_write_5m = 10.0
 cache_write_1h = 16.0
 cache_read = 0.2
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-mythos-5-2".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -66,8 +74,26 @@ cache_write_5m = 12.5
 cache_write_1h = 20.0
 cache_read = 0.25
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-mythos-5-1".geo_multipliers]
+us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
+
+# Mythos 5 is listed at Fable 5's rates ($10 / $50 per million in/out,
+# $12.50 / $20 cache writes, $1 cache reads), read from the pricing page
+# on 2026-12-08. It carries no alias: no Claude Code model shortcut
+# points at it.
+[models."claude-mythos-5"]
+aliases = []
+input = 10.0
+output = 50.0
+cache_write_5m = 12.5
+cache_write_1h = 20.0
+cache_read = 1.0
+context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
+
+[models."claude-mythos-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
 
 # --- Fable ------------------------------------------------------------
@@ -84,6 +110,7 @@ cache_write_5m = 10.0
 cache_write_1h = 16.0
 cache_read = 0.2
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-fable-5-2".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -99,6 +126,7 @@ cache_write_5m = 12.5
 cache_write_1h = 20.0
 cache_read = 0.25
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-fable-5-1".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -125,17 +153,22 @@ cache_write_5m = 12.5
 cache_write_1h = 20.0
 cache_read = 1.0
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
+
+[models."claude-fable-5".geo_multipliers]
+us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
 
 # --- Opus ---------------------------------------------------------------
 
 # Fast mode ([models.<id>.fast]): an optional per-model speed tier,
 # priced by a flat multiplier over every one of the five standard rates
 # (input/output/cache_write_5m/cache_write_1h/cache_read), applied when
-# a turn's own usage.speed == "fast". Documented for exactly five
-# models today (this one, claude-opus-5, claude-opus-4-8, claude-fable-5-2
-# and claude-mythos-5-2, both above); every other model deliberately
-# carries no [.fast] table, so a fast-flagged turn on one of them is
-# priced at its standard rate (see pricing.py's
+# a turn's own usage.speed == "fast". Documented for four models today
+# (this one, claude-opus-5, claude-fable-5-2 and claude-mythos-5-2, both
+# above). claude-opus-4-8 keeps its [.fast] table for transcripts from
+# before 2026-11-30, when its fast mode was removed. Every other model
+# deliberately carries no [.fast] table, so a fast-flagged turn on one
+# of them is priced at its standard rate (see pricing.py's
 # price_turn and PricingCoverage.fast_priced_as_standard). Cache-write/
 # read and data-residency multipliers stack on top of the fast rate
 # (documented on the pricing page), not the other way around.
@@ -148,6 +181,7 @@ cache_write_5m = 5.0
 cache_write_1h = 8.0
 cache_read = 0.2 # cache hits are 0.05x input on this model (4.0 * 0.05)
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-opus-5-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -163,6 +197,7 @@ cache_write_5m = 6.25
 cache_write_1h = 10.0
 cache_read = 0.5
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-opus-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -178,12 +213,14 @@ cache_write_5m = 6.25
 cache_write_1h = 10.0
 cache_read = 0.5
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-opus-4-8".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
 
 [models."claude-opus-4-8".fast]
-multiplier = 2.0 # fast-mode rate is $10/$50 in/out, 2x standard
+# Fast mode on Opus 4.8 was removed on 2026-11-30; kept to price older transcripts.
+multiplier = 2.0 # fast-mode rate was $10/$50 in/out, 2x standard
 
 [models."claude-opus-4-7"]
 aliases = []
@@ -193,6 +230,7 @@ cache_write_5m = 6.25
 cache_write_1h = 10.0
 cache_read = 0.5
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-opus-4-7".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -246,6 +284,7 @@ cache_write_5m = 2.5
 cache_write_1h = 4.0
 cache_read = 0.1 # cache hits and refreshes are 0.05x input (2.0 x 0.05)
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-sonnet-5-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -258,6 +297,7 @@ cache_write_5m = 2.5
 cache_write_1h = 4.0
 cache_read = 0.2
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-sonnet-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"
@@ -305,6 +345,7 @@ cache_write_5m = 0.125
 cache_write_1h = 0.2
 cache_read = 0.01
 context_window_tokens = 1000000
+auto_compact_window_tokens = 400000
 
 [models."claude-haiku-5-5".geo_multipliers]
 us = 1.1 # documented data-residency uplift when usage.inference_geo == "us"

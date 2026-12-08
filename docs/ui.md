@@ -58,7 +58,7 @@ changes Claude Code itself.
   dashboard writes only this tool's own things: profile files, session
   tags and ratings in its store, and the `[capture]` table in its
   `config.toml` (Setup › Capture).
-- **Amounts follow the billing mode.** Dollars on the API. On Pro or Max,
+- **Amounts follow the billing mode.** Dollars on the API. On Pro, Max or Ultra,
   a share of the weekly usage limit when the service can work one out,
   else the list-price equivalent. See "One number format" and
   [`docs/writing-help.md`](writing-help.md), "Amounts".

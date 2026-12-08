@@ -1016,3 +1016,50 @@ def test_every_note_of_the_re_cache_section_keeps_to_short_plain_sentences():
         for sentence in re.split(r"(?<=[.?!])[\"')]*\s+", note):
             assert len(sentence.split()) <= 25, sentence
         assert not re.search(r"[a-z]+[A-Z][A-Za-z]*", note), note
+
+
+def _huge_row_on(version, compact_window=None, model="claude-sonnet-5"):
+    turns = [
+        _turn(message_id="m1", turn_index=1, model=model, ctx=330_000, cache_read_tokens=300_000),
+        _turn(message_id="m2", turn_index=2, model=model, ctx=100_000, cache_read_tokens=90_000),
+    ]
+    stats = recache.RecacheStats(recache.RecacheThresholds())
+    result = TranscriptResult(meta=TranscriptMeta(claude_version=version), turns=turns)
+    stats.add(result, lambda m: PRICING.resolve_model(m), compact_window=compact_window)
+    section = recache.build_section(stats, PRICING, recache.RecacheThresholds())
+    table = _table(section, "recache_huge_context")
+    return dict(zip([c.key for c in table.columns], table.rows[0]))
+
+
+def test_with_no_window_set_a_2_1_334_session_is_measured_against_the_400k_default():
+    # Claude Code 2.1.334: "auto" is 400K on current 1M models, so the session
+    # summarises at about 367K and 330K is past 80% of that.
+    assert _huge_row_on("2.1.334")["huge_ctx_turns"] == 1
+    assert _huge_row_on("2.1.339")["huge_ctx_turns"] == 1
+
+
+def test_with_no_window_set_an_older_session_is_measured_against_the_whole_window():
+    assert _huge_row_on("2.1.333")["huge_ctx_turns"] == 0
+
+
+def test_a_window_setting_still_beats_the_default():
+    assert _huge_row_on("2.1.339", compact_window=1_000_000)["huge_ctx_turns"] == 0
+
+
+def test_a_1m_model_without_a_400k_auto_keeps_its_whole_window():
+    # Sonnet 4.6 is natively 1M but not among the models "auto" moved to 400K.
+    assert _huge_row_on("2.1.339", model="claude-sonnet-4-6")["huge_ctx_turns"] == 0
+
+
+def test_window_in_force_is_the_setting_else_the_models_default():
+    stats = recache.RecacheStats(recache.RecacheThresholds())
+    turn = _turn(message_id="m1", turn_index=1, model="claude-opus-5-5")
+    stats.add(TranscriptResult(meta=TranscriptMeta(claude_version="2.1.339"), turns=[turn]), PRICING.resolve_model)
+    stats.add(
+        TranscriptResult(meta=TranscriptMeta(claude_version="2.1.339"), turns=[turn]),
+        PRICING.resolve_model,
+        compact_window=250_000,
+    )
+
+    assert [recache.window_in_force(r, PRICING) for r in stats.records] == [400_000, 250_000]
+    assert recache.window_in_force(stats.records[0], None) is None

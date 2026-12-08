@@ -80,6 +80,18 @@ _CONTEXT_WINDOW_SUFFIX = "[1m]"
 #: ``context_window_tokens`` -- the pre-Claude-5 standard (D2/COV-12).
 _DEFAULT_CONTEXT_WINDOW_TOKENS = 200_000
 
+#: The smallest auto-compact window Claude Code accepts (docs/en/model-config,
+#: "Set the auto-compact window"); a rate card's ``auto_compact_window_tokens``
+#: below it is a typo.
+_MIN_AUTO_COMPACT_WINDOW_TOKENS = 100_000
+
+#: The Claude Code version from which a model's ``auto_compact_window_tokens``
+#: is its ``auto`` window: v2.1.334 "Changed auto-compact's per-model auto
+#: setting to near 400K on most current 1M models, ``-p`` and SDK runs too
+#: (rolling out; on now with third-party providers or telemetry off)".
+#: Before it, ``auto`` was the model's whole context window.
+AUTO_COMPACT_WINDOW_SINCE: tuple[int, int, int] = (2, 1, 334)
+
 
 class PricingError(Exception):
     """A pricing file could not be read or its structure is invalid.
@@ -142,13 +154,20 @@ class ModelRates:
     #: ``_DEFAULT_CONTEXT_WINDOW_TOKENS`` (200,000) when the TOML entry
     #: doesn't set ``context_window_tokens``; the packaged file sets
     #: 1,000,000 explicitly for the models the docs list as natively 1M
-    #: (Fable 5.1, Fable 5, Sonnet 5.5, Sonnet 5, Sonnet 4.6, and Opus
-    #: 4.6 and later -- V24). Claude Code itself compacts a 1M-window
-    #: session before the window fills, at about 967K tokens by default
-    #: (V24) -- this field is the raw window, not that trigger point; a
-    #: caller wanting the trigger should treat it as roughly 0.967x this
-    #: value when it matters.
+    #: (the Mythos and Fable models, Sonnet 5.5, Sonnet 5, Sonnet 4.6,
+    #: Haiku 5.5, and Opus 4.6 and later -- V24). This field is the raw
+    #: window, not where Claude Code compacts: with no window set, that is
+    #: :func:`default_compact_window` less Claude Code's 33K buffer.
     context_window_tokens: int = _DEFAULT_CONTEXT_WINDOW_TOKENS
+    #: The auto-compact window Claude Code picks for this model when none
+    #: is set (its ``auto`` setting), from :data:`AUTO_COMPACT_WINDOW_SINCE`
+    #: on; ``None`` when ``auto`` is the whole context window. The packaged
+    #: file sets 400,000 for the models the docs name ("the Fable models,
+    #: Sonnet 5 and later, Haiku 5.5, and Opus 4.7 and later", plus the
+    #: Mythos models, also current and natively 1M), so a session there
+    #: compacts at about 367K tokens rather than 967K. Read it through
+    #: :func:`default_compact_window`, which applies the version cut-off.
+    auto_compact_window_tokens: int | None = None
 
 
 @dataclass(slots=True)
@@ -435,6 +454,43 @@ def _prefix_boundary_match(cleaned: str, canonical_id: str) -> bool:
 #: an 8-digit date or ``-preview``.
 _NEWER_VERSION_RE = re.compile(r"-(?:[1-9]\d?)(?=$|[-@])")
 
+_CLAUDE_CODE_VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)\.(\d+)")
+
+
+def claude_code_version(version: str | None) -> tuple[int, int, int] | None:
+    """A transcript's ``version`` field ("2.1.339") as a comparable tuple,
+    or ``None`` when it is missing or not in that form."""
+    match = _CLAUDE_CODE_VERSION_RE.match(version or "")
+    if match is None:
+        return None
+    major, minor, patch = (int(part) for part in match.groups())
+    return major, minor, patch
+
+
+def default_compact_window(rates: ModelRates | None, version: str | None) -> int | None:
+    """The auto-compact window Claude Code ``version`` uses for a session on
+    the model ``rates`` prices when no window is set (its ``auto``): the
+    model's ``auto_compact_window_tokens`` from :data:`AUTO_COMPACT_WINDOW_SINCE`
+    on, else its whole context window. ``None`` when ``rates`` is.
+
+    A transcript with no readable version gets the whole window: only a
+    session known to run 2.1.334 or later is held to the smaller one.
+    Claude Code also keeps the whole window in a few sessions it can't be
+    told apart by here (a resumed conversation already past 400K, a desktop
+    or cloud scheduled task, a self-hosted environment) and raises it for a
+    conversation that sends more than about 180K tokens of system prompt
+    and tools with each request (docs/en/model-config, "Sessions that run
+    past 400K by default"). The change also reached accounts gradually from
+    2.1.334, so an early session on a later version may have kept the whole
+    window. A session's own summaries show which it was."""
+    if rates is None:
+        return None
+    auto = rates.auto_compact_window_tokens
+    parsed = claude_code_version(version)
+    if auto is not None and parsed is not None and parsed >= AUTO_COMPACT_WINDOW_SINCE:
+        return min(auto, rates.context_window_tokens)
+    return rates.context_window_tokens
+
 
 def newer_version_of(model_id: str, priced_as: str) -> bool:
     """Is ``model_id`` a newer release of ``priced_as`` that the rate
@@ -608,6 +664,18 @@ def _parse_model_entry(model_id: str, entry: object) -> tuple[ModelRates, list[s
                 f"models.\"{model_id}\".context_window_tokens must be an integer"
             ) from exc
 
+    raw_auto_window = entry.get("auto_compact_window_tokens")
+    auto_compact_window_tokens: int | None = None
+    if raw_auto_window is not None:
+        if isinstance(raw_auto_window, bool) or not isinstance(raw_auto_window, int):
+            raise PricingError(f"models.\"{model_id}\".auto_compact_window_tokens must be an integer")
+        if not _MIN_AUTO_COMPACT_WINDOW_TOKENS <= raw_auto_window <= context_window_tokens:
+            raise PricingError(
+                f"models.\"{model_id}\".auto_compact_window_tokens must be from "
+                f"{_MIN_AUTO_COMPACT_WINDOW_TOKENS:,} to the model's context window ({context_window_tokens:,})"
+            )
+        auto_compact_window_tokens = raw_auto_window
+
     rates = ModelRates(
         canonical_id=model_id,
         input=rate_values["input"],
@@ -619,6 +687,7 @@ def _parse_model_entry(model_id: str, entry: object) -> tuple[ModelRates, list[s
         long_context=long_context,
         fast=fast,
         context_window_tokens=context_window_tokens,
+        auto_compact_window_tokens=auto_compact_window_tokens,
     )
     return rates, list(aliases_raw)
 

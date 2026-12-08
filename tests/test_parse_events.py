@@ -1415,3 +1415,30 @@ def test_an_async_hook_response_keeps_no_text_through_a_full_parse(tmp_path: Pat
     hook = next(e for e in result.events if e.subkind == "async_hook_response")
     assert hook.detail == {"hookName": "Notification", "exitCode": 3}
     assert "secret-token" not in repr(result.events)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("You've hit your session limit · resets 3pm (Europe/London)", "session_limit"),
+        # Claude Code 2.1.312 renamed the 5-hour window's message.
+        ("You've hit your 5-hour limit · resets 3pm (Europe/London)", "session_limit"),
+        ("You've hit your weekly limit · resets Oct 3, 9am (Europe/London)", "weekly_limit"),
+        # The Fable models' own weekly limit.
+        ("You've hit your Fable limit · resets Dec 10, 9am (Europe/London)", "weekly_limit"),
+        ("You've reached your Fable limit for this week.", "weekly_limit"),
+        ("You've hit your monthly spend limit", "other_api_error"),
+    ],
+)
+def test_limit_stops_are_read_in_old_and_new_wording(text, expected):
+    assert events.classify_synthetic_text(text) == expected
+
+
+@pytest.mark.parametrize("line_type", ["api-request-route", "data-flow-records", "derived-from"])
+def test_newer_bookkeeping_lines_are_ignored_not_unknown(line_type):
+    assert events._is_ignorable_type(line_type)
+
+
+@pytest.mark.parametrize("name", ["PreSkillShellCommand", "UserPromptExpansion", "Interrupt"])
+def test_newer_hook_events_keep_their_names(name):
+    assert name in events._HOOK_EVENT_NAMES

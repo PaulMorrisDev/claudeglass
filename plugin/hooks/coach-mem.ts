@@ -256,7 +256,8 @@ export function chooseHint(view: View): Found | null {
   const th = mem.th
   const nowS = seconds(now)
   const draft = mem.draft
-  const last: LastReply | null = snap.lastTs === null || view.tokens <= 0 ? null : { ctx: view.tokens, at: snap.lastTs / 1000, ttl: settings.ttl }
+  const endsAt = snap.cacheEndsAt === null ? null : snap.cacheEndsAt / 1000
+  const last: LastReply | null = snap.lastTs === null || view.tokens <= 0 ? null : { ctx: view.tokens, at: snap.lastTs / 1000, ttl: view.ttl, endsAt }
   const since = mem.submitAt === null ? null : (now - mem.submitAt) / 1000
   const previous = mem.exchanges[mem.exchanges.length - 1]
   const answer = mem.asked && !(previous?.edited ?? false)

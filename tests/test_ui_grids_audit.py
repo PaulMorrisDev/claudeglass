@@ -188,7 +188,7 @@ def test_a_headings_name_is_its_label_and_unit_without_the_question_mark() -> No
 def test_five_hour_blocks_say_why_they_are_empty_on_api_billing() -> None:
     empty = _function_source(_grid(), "emptyText")
     assert 'table.name === "five_hour_blocks" && (state.units || {}).mode !== "subscription"' in empty
-    assert "Pro or Max plan" in empty
+    assert "Pro, Max or Ultra plan" in empty
     render = _function_source(_grid(), "renderTable")
     assert "var empty = emptyText(table);" in render
     assert "empty: empty[0]," in render and "emptyNext: empty[1]," in render

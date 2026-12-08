@@ -80,7 +80,7 @@ answered from your own sessions:
   move, such as tokens per session for a model change, how sure it is,
   and what it saved so far.
 
-Amounts follow how you pay: on a Pro or Max plan, a share of your usage
+Amounts follow how you pay: on a Pro, Max or Ultra plan, a share of your usage
 limits once the status line has logged enough readings (until then,
 list-price equivalents); on pay-per-token billing, dollars.
 
@@ -286,7 +286,7 @@ Every figure a recommendation rests on links to the table row it came
 from. A table that feeds a recommendation says so ("Feeds 2 actions").
 **Show as table** on any chart gives the same figures as a grid.
 
-Amounts follow your billing mode. On a Pro or Max plan, amounts are a
+Amounts follow your billing mode. On a Pro, Max or Ultra plan, amounts are a
 share of your usage limits once the status line has logged enough
 usage-limit readings. Until then they're list-price equivalents: what
 the tokens would cost at Anthropic's published prices. On pay-per-token
@@ -586,7 +586,7 @@ review, with the tests that back each point.
   [`pricing.toml`](https://github.com/PaulMorrisDev/claudeglass/blob/main/src/claudeglass/pricing.toml), which you can
   edit. The tool never fetches prices. Where Claude Code writes down its
   own cost figure for a session, **Actions › Checks** compares the two.
-- **Dollars on a plan.** On Pro or Max you don't pay per token, so
+- **Dollars on a plan.** On Pro, Max or Ultra you don't pay per token, so
   amounts are a share of your usage limits. Until the status line has
   logged enough readings, they're list-price equivalents. Those are
   good for comparing setups, but they aren't an invoice.
@@ -596,7 +596,7 @@ review, with the tests that back each point.
   docs call the transcript format internal, and it changes between
   versions. The parser skips what it doesn't know rather than failing.
   It is tested against transcripts from Claude Code 2.1 (2.1.260 to
-  2.1.320), on Windows and Linux with Python 3.11 and 3.12.
+  2.1.339), on Windows and Linux with Python 3.11 and 3.12.
 - **Quality, fully.** A what-if estimate can't see whether a cheaper
   setting makes Claude less thorough. The quality signals on
   **Agents & context › Quality** help you check after a change.
@@ -675,11 +675,11 @@ The dashboard's Glossary page uses the same words, term for term.
 - **Cache read**: Re-reading context from the prompt cache, for a small part of the normal input price: from a tenth to a fortieth, depending on the model.
 - **Cache write**: Putting context into the prompt cache. Costs more than normal input: 1.25 times for a 5-minute lifetime, 2 times for 1 hour.
 - **Cache rebuild**: Writing context to the cache again because the cached copy expired or something early in the conversation changed.
-- **Cache lifetime (TTL)**: How long the prompt cache stays warm after a reply: 5 minutes or 1 hour. On a Pro or Max plan within its usage limits, the main session gets 1 hour by default. Otherwise, and for subagents, the default is 5 minutes. A pause longer than this means a rebuild.
+- **Cache lifetime (TTL)**: How long the prompt cache stays warm after a reply: 5 minutes or 1 hour. On a Pro, Max or Ultra plan within its usage limits, the main session gets 1 hour by default. Otherwise, and for subagents, the default is 5 minutes. A pause longer than this means a rebuild.
 - **Conversation summary**: When the context gets too large, Claude Code replaces the conversation so far with a summary. Also called compaction.
-- **List price**: Anthropic's published price per token. On a Pro or Max plan you don't pay this; it is shown to compare costs.
-- **Usage limits**: On a Pro or Max plan, the share of your five-hour and weekly allowance you have used.
-- **Billing mode**: How amounts are shown. On a Pro or Max plan, as a share of your usage limits when there are enough readings, otherwise as a list-price equivalent. On pay-per-token billing, as money.
+- **List price**: Anthropic's published price per token. On a Pro, Max or Ultra plan you don't pay this; it is shown to compare costs.
+- **Usage limits**: On a Pro, Max or Ultra plan, the share of your five-hour and weekly allowance you have used.
+- **Billing mode**: How amounts are shown. On a Pro, Max or Ultra plan, as a share of your usage limits when there are enough readings, otherwise as a list-price equivalent. On pay-per-token billing, as money.
 - **Effort level**: How hard Claude thinks before replying. Thinking is billed as output, the most expensive token type.
 - **Scorecard**: Five areas rated 1 (very poor) to 5 (excellent), each from one number in your data.
 - **Recommendation**: A change worth making, with what it changes, the trade-off, a prompt you can give Claude and a command you can run.

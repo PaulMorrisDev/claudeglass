@@ -753,7 +753,10 @@
   "go_max_chars": 60,
   "limit_line_prefixes": [
    "You've hit your session limit",
-   "You've hit your weekly limit"
+   "You've hit your 5-hour limit",
+   "You've hit your weekly limit",
+   "You've hit your Fable limit",
+   "You've reached your Fable limit"
   ],
   "status_pattern": "(?:(?:hi|hey|ok|okay|so|and|well)[\\s,.!]+)?(?:how(?:'?s| is| are)(?: it| this| that| everything| things| the [a-z]+(?: [a-z]+)?)? (?:going|progressing|looking|coming(?: along)?|doing)|what(?:'?s| is)(?: the)? (?:status|progress|state|remaining|left|happening|going on)|(?:is|are)(?: it| this| that| everything| they| we)? (?:all )?(?:done|finished|complete|completed|merged|running|ready|working|still (?:running|working|going))|are you (?:still )?(?:working|running|there|done|finished)|any (?:updates?|progress|news|findings|results?)|where are we(?: at| now)?|status|progress|updates?|how (?:long|much) (?:is )?(?:left|remaining|to go))(?:[\\s,.!?]+(?:now|yet|so far|please|there|at the moment|currently))*[\\s!.,?]*",
   "status_max_chars": 120,

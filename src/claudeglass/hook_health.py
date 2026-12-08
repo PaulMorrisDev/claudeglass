@@ -667,7 +667,7 @@ def statusline_check(
 ) -> tuple[bool, str]:
     """Is the statusline feeding the usage log? ``entrypoints`` is
     ``Store.entrypoint_counts()``. Returns (working, one plain sentence).
-    Usage-limit amounts for Pro and Max plans come only from here."""
+    Usage-limit amounts for Pro, Max and Ultra plans come only from here."""
     from .footprint import is_own_statusline
 
     config_dir = Path(config_dir)
@@ -692,13 +692,13 @@ def statusline_check(
     )
     if not is_own_statusline(settings if isinstance(settings, dict) else None):
         return False, (
-            "The statusline is not set up, so usage limits are not logged and Pro and Max amounts show as "
+            "The statusline is not set up, so usage limits are not logged and Pro, Max and Ultra amounts show as "
             "list-price equivalents. Run 'claudeglass init --connect' to add it." + desktop_note
         )
     if total and not terminal:
         return False, (
             f"All {total} of your sessions ran outside a terminal (for example in the desktop app), where Claude "
-            "Code does not run a statusline, so no usage limits are logged. Pro and Max amounts show as "
+            "Code does not run a statusline, so no usage limits are logged. Pro, Max and Ultra amounts show as "
             "list-price equivalents. Using Claude Code in a terminal now and then is enough to calibrate them."
         )
     if last_logged is None:

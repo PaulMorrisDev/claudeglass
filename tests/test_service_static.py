@@ -746,7 +746,7 @@ def test_the_empty_habits_state_does_not_list_the_hints_that_speak() -> None:
 def test_habits_digest_money_cards_follow_the_billing_mode() -> None:
     """UX-1 (F1): the Work habits digest's money cards go through
     ``moneyParts()`` (the ``Units.money`` mirror), not a bare "X USD" from
-    ``formatCell``, so a Pro or Max plan sees a weekly-limit share or a
+    ``formatCell``, so a Pro, Max or Ultra plan sees a weekly-limit share or a
     list-price equivalent instead of plain dollars -- at a tile's size,
     its unit on the line under the figure, not the whole phrase as the
     headline."""

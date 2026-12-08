@@ -112,8 +112,10 @@ from .capture_catalogue import (
     CORRECTION_PATTERN,
     CORRECTION_SCAN_CHARS,
     ERROR_TEXT_PATTERN,
+    FABLE_LIMIT_PREFIXES,
     FEEDBACK_FACTS_MARKER,
     FEEDBACK_HINTS,
+    FIVE_HOUR_LIMIT_PREFIX,
     HOOK_SCRIPT,
     LIMIT_RESUME_PREFIX,
     NOT_TYPED_PREFIXES,
@@ -170,6 +172,12 @@ _IGNORABLE_TYPES = frozenset(
         "tools-used",
         #: An account's and an organisation's ids, which are never kept.
         "session-owner",
+        #: PARSER_VERSION 54: which provider and kind of credential a
+        #: request went through, Claude Code's data-flow bookkeeping, and
+        #: the session a compacted one came from. None carries usage.
+        "api-request-route",
+        "data-flow-records",
+        "derived-from",
     }
 )
 _IGNORABLE_PREFIXES = ("file-history-", "artifact-")
@@ -254,6 +262,12 @@ _HOOK_EVENT_NAMES = frozenset(
         "Elicitation",
         "ElicitationResult",
         "Setup",
+        #: PARSER_VERSION 54: Claude Code 2.1.332's skill shell commands,
+        #: the expansion of a prompt before it is sent, and 2.1.335's
+        #: interrupted turn.
+        "PreSkillShellCommand",
+        "UserPromptExpansion",
+        "Interrupt",
     }
 )
 
@@ -1466,9 +1480,9 @@ def classify_synthetic_text(text: str | None) -> str:
     """
     if not isinstance(text, str):
         return "other_api_error"
-    if text.startswith(SESSION_LIMIT_PREFIX):
+    if text.startswith((SESSION_LIMIT_PREFIX, FIVE_HOUR_LIMIT_PREFIX)):
         return "session_limit"
-    if text.startswith(WEEKLY_LIMIT_PREFIX):
+    if text.startswith((WEEKLY_LIMIT_PREFIX, *FABLE_LIMIT_PREFIXES)):
         return "weekly_limit"
     if text.startswith(_OVERLOADED_PREFIX):
         return "overloaded"

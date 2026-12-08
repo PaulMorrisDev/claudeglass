@@ -1267,7 +1267,7 @@ function tableIsEmpty(table) {
 function emptyText(table) {
   // Five-hour blocks come only with a plan's usage limits.
   if (table.name === "five_hour_blocks" && (state.units || {}).mode !== "subscription") {
-    return ["Five-hour blocks exist only on a Pro or Max plan.", "Your billing is set to pay per token (API), so there are none to show."];
+    return ["Five-hour blocks exist only on a Pro, Max or Ultra plan.", "Your billing is set to pay per token (API), so there are none to show."];
   }
   var variant = table.empty_variant ? EMPTY_TEXT[table.name + ":" + table.empty_variant] : null;
   return variant || EMPTY_TEXT[table.name] || ["Nothing to show for this window.", "A longer window may include some."];
