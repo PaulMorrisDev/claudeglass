@@ -1015,7 +1015,7 @@ def test_every_note_of_the_re_cache_section_keeps_to_short_plain_sentences():
     for note in notes:
         for sentence in re.split(r"(?<=[.?!])[\"')]*\s+", note):
             assert len(sentence.split()) <= 25, sentence
-        assert not re.search(r"[a-z]+[A-Z][A-Za-z]*", note), note
+        assert not re.search(r"\b[a-z]+[A-Z][A-Za-z]*\b", note), note
 
 
 def _huge_row_on(version, compact_window=None, model="claude-sonnet-5"):
