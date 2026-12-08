@@ -165,7 +165,8 @@ is detected and used):
 
 - ``EventKind.LIMIT_HIT`` -- a synthetic assistant line (``model:
   "<synthetic>"``, ``isApiErrorMessage: true``) reporting "You've hit
-  your session limit" or "...weekly limit". ``subkind`` is
+  your session limit" (or "5-hour limit", from Claude Code 2.1.312),
+  "...weekly limit", or the Fable models' weekly limit. ``subkind`` is
   ``"session_limit"`` or ``"weekly_limit"``. Ranked above ``INTERRUPT``
   in ``events.PRECEDENCE`` (a usage-cap pause is a stronger explanation
   for a gap than a plain interrupt).

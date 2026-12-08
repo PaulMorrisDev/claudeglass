@@ -517,7 +517,16 @@ __version__ = "0.17.0"
 #: cause it was read with, and its bare display name is read behind its event
 #: where runs are counted (``parse.hook_run_label``), so a hook's older and
 #: newer runs share a row.
-PARSER_VERSION = 53
+#: Bumped to 54: ``api-request-route``, ``data-flow-records`` and
+#: ``derived-from`` lines are ignored and no longer counted as unknown;
+#: the ``PreSkillShellCommand``, ``UserPromptExpansion`` and ``Interrupt``
+#: hook events keep their names instead of "other"; a usage-limit stop
+#: worded "5-hour limit" (Claude Code 2.1.312 on) is a ``session_limit``
+#: and one on the Fable models' weekly limit a ``weekly_limit``, where
+#: each was ``other_api_error``. No row in ``measured.FIELD_VERSIONS``, on
+#: purpose: no field was added. A session whose transcript is gone keeps
+#: the reading it was made with.
+PARSER_VERSION = 54
 
 #: Bump when the model.py contract changes in a way that invalidates the
 #: on-disk digest cache (see model.py's module docstring for the contract

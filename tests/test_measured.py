@@ -112,9 +112,17 @@ def test_parser_52_added_the_background_waiting_flag_a_status_check_needs():
 def test_parser_53_read_hook_labels_and_causes_differently_and_added_no_field():
     # 53: the missing-script cause, a hook's event in its label, and two ignored line types. No field was
     # added, so a session whose transcript is gone keeps the labels and causes it was read with.
-    assert PARSER_VERSION == 53
+    assert PARSER_VERSION >= 53
     assert NEWEST == 52
     assert not is_older(TranscriptResult(parser_version=52))
+
+
+def test_parser_54_reads_newer_claude_code_lines_and_added_no_field():
+    # 54: two more ignored line types, three more hook events, and the "5-hour limit" and Fable
+    # limit wording. No field was added, so an older digest still reads as current.
+    assert PARSER_VERSION == 54
+    assert NEWEST == 52
+    assert not is_older(TranscriptResult(parser_version=53))
 
 
 def test_a_result_built_in_memory_reads_as_current():

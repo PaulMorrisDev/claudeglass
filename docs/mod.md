@@ -129,7 +129,8 @@ something was lost and you haven't opened the pane since.
 
 The spinner gains a suffix: `· 60% full · +$0.04`. It says how full the
 context is and what this reply has cost so far. On a subscription it shows
-only the first part.
+only the first part. The cost leaves out the mod's own model calls, which
+Claude Code 2.1.325 and later add to the session's cost.
 
 ### The hint line before sending
 
@@ -564,10 +565,11 @@ to disk.
 
 The mod makes no network calls. It calls a model in exactly two cases, and
 only when you press the button: `/glass tighten` and Check with a model.
-Both go through Claude Code, to Haiku. Once a session, after Claude's first
-reply, it also asks Claude Code to count what loads before your first
-message. Claude Code does that with the token-count request that `/context`
-makes. It is not a model reply, and the mod sends nothing itself.
+Both go through Claude Code, to Haiku. From Claude Code 2.1.325 their cost
+counts in the session's cost, as `/usage` shows. Once a session, after
+Claude's first reply, it also asks Claude Code to count what loads before
+your first message. Claude Code does that with the token-count request that
+`/context` makes. It is not a model reply, and the mod sends nothing itself.
 
 ## With and without the mod
 
@@ -650,9 +652,10 @@ generated copy in step with it, and the house style in
 - **Estimates are labelled.** A figure that rests on a guess says so.
   Examples are the cache state, item sizes on the Startup pane, and amounts
   worked out from the built-in rate card.
-- **The cache state is inferred.** Claude Code doesn't tell the mod whether
-  the cache is warm. The mod works it out from the time since the last reply
-  and your cache lifetime, 5 minutes or 1 hour.
+- **The cache state is inferred before Claude Code 2.1.333.** From 2.1.333
+  Claude Code tells the mod when the cache expires and how long it lives.
+  Before that, the mod works it out from the time since the last reply and
+  your cache lifetime, 5 minutes or 1 hour.
 - **A subscription's share is an estimate.** The 5-hour limit comes from
   Claude Code. Dollars turned into a share of that limit, or of your weekly
   limit, are a rough conversion from your history.

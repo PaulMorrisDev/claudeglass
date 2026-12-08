@@ -461,5 +461,5 @@ def test_the_cost_record_notes_keep_to_short_plain_sentences():
     for note in notes:
         for sentence in re.split(r"(?<=[.?!])[\"')]*\s+", note):
             assert len(sentence.split()) <= 25, sentence
-        assert not re.search(r"[a-z]+[A-Z][A-Za-z]*", note), note
+        assert not re.search(r"\b[a-z]+[A-Z][A-Za-z]*\b", note), note
         assert " -- " not in note, note

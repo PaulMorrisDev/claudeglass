@@ -87,7 +87,7 @@ def test_the_default_path_asks_four_questions_then_sets_everything_up(tmp_path):
     )
     # Nothing --advanced asks.
     assert "Time zone" not in out and "Metrics capture level:" not in out
-    assert "How you pay: a plan (Pro, Max, Team or Enterprise)" in out
+    assert "How you pay: a plan (Pro, Max, Ultra, Team or Enterprise)" in out
     assert "Sharper tips (metrics capture): turn on Essentials until 2026-10-09, and add the /cg-feedback skill." in out
     assert re.search(r"Add \d+ capture hook entries: Claude Code runs capture-hook.py", out)
 

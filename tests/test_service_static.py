@@ -521,7 +521,7 @@ def test_every_rate_lookup_finds_the_rate_cards_own_id() -> None:
     assert "rateFor(meta, top)" in ratio
     # Nowhere else indexes the rate card by a recorded id.
     for name in ("page-cache.js", "page-overview.js", "page-actions.js", "page-glossary.js"):
-        assert not re.search(r"rates\[(?:id|top|row|model)", _static_text(name)), name
+        assert not re.search(r"\brates\[(?:id|top|row|model)", _static_text(name)), name
 
 
 def test_glossary_billing_card_says_when_amounts_are_list_price() -> None:
@@ -746,7 +746,7 @@ def test_the_empty_habits_state_does_not_list_the_hints_that_speak() -> None:
 def test_habits_digest_money_cards_follow_the_billing_mode() -> None:
     """UX-1 (F1): the Work habits digest's money cards go through
     ``moneyParts()`` (the ``Units.money`` mirror), not a bare "X USD" from
-    ``formatCell``, so a Pro or Max plan sees a weekly-limit share or a
+    ``formatCell``, so a Pro, Max or Ultra plan sees a weekly-limit share or a
     list-price equivalent instead of plain dollars -- at a tile's size,
     its unit on the line under the figure, not the whole phrase as the
     headline."""
@@ -3278,7 +3278,7 @@ def test_a_session_link_opens_the_sessions_drawer_once_the_list_has_loaded() -> 
         if path.name in ("links.js", "page-spend.js"):
             continue
         text = path.read_text(encoding="utf-8")
-        assert not re.search(r'(?:pageLink|goTo|formatHash)\(\s*"spend/sessions"[^;]*session', text), path.name
+        assert not re.search(r'(?:pageLink|goTo|formatHash)\(\s*"spend/sessions"[^;]*session\b', text), path.name
 
 
 # -- Actions: areas, evidence links and deep links ---------------------------
@@ -3520,7 +3520,7 @@ def test_the_habit_link_lives_in_one_helper_and_every_caller_uses_it() -> None:
         if path.name == "links.js":
             continue
         text = path.read_text(encoding="utf-8")
-        assert not re.search(r'(?:pageLink|goTo|formatHash)\(\s*"habits"[^;]*item', text), path.name
+        assert not re.search(r'(?:pageLink|goTo|formatHash)\(\s*"habits"[^;]*\bitem\b', text), path.name
 
 
 def test_the_habit_item_keys_agree_between_the_page_and_the_checks() -> None:

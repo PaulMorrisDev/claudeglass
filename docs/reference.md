@@ -39,7 +39,7 @@ What it can't do:
   card in [`pricing.toml`](../src/claudeglass/pricing.toml),
   which you can edit. The tool never fetches prices and has no code that
   could.
-- **Price a plan in dollars.** On a Pro or Max plan you don't pay per
+- **Price a plan in dollars.** On a Pro, Max or Ultra plan you don't pay per
   token. What limits you is the five-hour and weekly usage window, not a
   dollar total. So on a plan, amounts are a share of your usage limits
   once the status line has logged enough readings. Until then, they're

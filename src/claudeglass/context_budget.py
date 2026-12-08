@@ -145,7 +145,7 @@ from .capture_catalogue import AGENT_ANSWER_TOOLS, AGENT_TOOLS
 from .compaction_sim import CLAUDE_CODE_AUTOCOMPACT_BUFFER_TOKENS
 from .events import BUILT_IN_TOOLS, tool_server
 from .model import Column, Event, EventKind, Section, Table, TranscriptResult, Turn
-from .pricing import Pricing
+from .pricing import Pricing, default_compact_window
 from .ratings import tokens_text
 from .snapshots import Snapshot
 from .tools import log_usage
@@ -182,16 +182,13 @@ _DRIFT_RATIO = 0.10
 #: window this module ever assumed, gated on the model alias literally
 #: ending in "[1m]" rather than on which model was actually set --
 #: wrong for a bare "sonnet"/"opus"/"fable" alias on a Claude 5 model,
-#: which is natively 1M (V24) with no "[1m]" suffix needed. Same literal
-#: value as ``pricing._DEFAULT_CONTEXT_WINDOW_TOKENS``, duplicated
-#: rather than imported (that name is a private module constant of
-#: ``pricing.py``, and this project's convention is to duplicate a small
-#: constant like this rather than reach across a module's underscore
-#: boundary -- see e.g. ``compaction.py``'s own ``RecacheThresholds``
-#: import instead of copying ctx_floor/cr_ratio, which is the opposite
-#: choice made for a *shared, evolving* threshold pair; this one is a
-#: single frozen number).
-_ASSUMED_CONTEXT_WINDOW_DEFAULT = 200_000
+#: which is natively 1M (V24) with no "[1m]" suffix needed. 1,000,000,
+#: not the pre-Claude-5 200,000: with no model set a session runs Claude
+#: Code's default model, natively 1M today, and from Claude Code 2.1.323
+#: a model id it doesn't recognise (a gateway's own name) is assumed to
+#: have a 1M window too ("Changed the context window assumed for a model
+#: ID that Claude Code doesn't recognize from 200K to 1M").
+_ASSUMED_CONTEXT_WINDOW_DEFAULT = 1_000_000
 
 
 # -- small shared helpers (duplicated per this project's convention -----
@@ -533,6 +530,10 @@ class _ProjectAcc:
     #: Session id -> its first timestamp (``None`` when it has none), to
     #: find the auto-compact window each session started under.
     session_starts: dict[str, str | None] = field(default_factory=dict)
+    #: Session id -> its first priced reply's model and its Claude Code
+    #: version, to read a window saved for that model and to find the
+    #: window Claude Code picks when a session sets none.
+    session_models: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
     #: The keys this project's config snapshots can be stored under (see
     #: ``snapshots.snapshot_project_keys``); empty when unknown.
     snapshot_keys: tuple[str, ...] = ()
@@ -1321,6 +1322,8 @@ class ContextBudgetStats:
             acc.session_starts[top.meta.session_id] = _session_start(top)
 
         first = _first_priced_turn(top)
+        if top.meta.session_id:
+            acc.session_models[top.meta.session_id] = (first.model if first is not None else None, top.meta.claude_version)
         if first is not None:
             self._note_when(first.ts)
             acc.baseline_writes.append(first.cache_creation_tokens)
@@ -1744,10 +1747,42 @@ def _build_main_tools_table(
     )
 
 
-def _window_of(snapshot: Snapshot | None) -> int | None:
+def _window_of(snapshot: Snapshot | None, model: str | None = None) -> int | None:
     """The auto-compact window a session under ``snapshot`` runs at (the
-    setting, or ``CLAUDE_CODE_AUTO_COMPACT_WINDOW`` when that overrides it)."""
-    return snapshots_mod.auto_compact_window(snapshot)
+    setting, the window saved for ``model`` with ``/autocompact``, or
+    ``CLAUDE_CODE_AUTO_COMPACT_WINDOW`` when that overrides them)."""
+    return snapshots_mod.auto_compact_window(snapshot, model)
+
+
+def _main_model(acc: _ProjectAcc) -> str | None:
+    """The first model most of ``acc``'s sessions ran, or ``None``."""
+    counts: dict[str, int] = {}
+    for model, _version in acc.session_models.values():
+        if model:
+            counts[model] = counts.get(model, 0) + 1
+    return max(counts, key=lambda model: (counts[model], model)) if counts else None
+
+
+def _auto_window(acc: _ProjectAcc, session_ids: set[str] | None, pricing: Pricing | None) -> int | None:
+    """The window smaller than the model's own that Claude Code picks when
+    none is set (``pricing.default_compact_window``), as most of ``acc``'s
+    sessions that got one (those in ``session_ids``, when given) did:
+    400,000 for a current 1M-context model on Claude Code 2.1.334 or later.
+    ``None`` when no session got one (an older version, another model, or
+    no model resolving on the rate card): the model's whole window applies."""
+    if pricing is None:
+        return None
+    counts: dict[int, int] = {}
+    for session_id, (model, version) in acc.session_models.items():
+        if not model or (session_ids is not None and session_id not in session_ids):
+            continue
+        resolved = pricing.resolve_model(model)
+        if resolved is None:
+            continue
+        window = default_compact_window(resolved.rates, version)
+        if window and window < resolved.rates.context_window_tokens:
+            counts[window] = counts.get(window, 0) + 1
+    return max(counts, key=lambda window: (counts[window], window)) if counts else None
 
 
 def _newest_window(snapshots: Sequence[Snapshot]) -> int | None:
@@ -1759,7 +1794,7 @@ def _newest_window(snapshots: Sequence[Snapshot]) -> int | None:
 
 
 def _sessions_under_window(
-    acc: _ProjectAcc, own_snapshots: Sequence[Snapshot], window: int | None
+    acc: _ProjectAcc, own_snapshots: Sequence[Snapshot], window: int | None, model: str | None = None
 ) -> set[str] | None:
     """The sessions of ``acc`` that started under ``window``: the project's
     snapshot in force at each session's first timestamp
@@ -1772,7 +1807,7 @@ def _sessions_under_window(
     return {
         session_id
         for session_id, started in acc.session_starts.items()
-        if started and _window_of(snapshots_mod.snapshot_for(started, list(own_snapshots))) == window
+        if started and _window_of(snapshots_mod.snapshot_for(started, list(own_snapshots)), model) == window
     }
 
 
@@ -1814,8 +1849,10 @@ def _build_autocompact_table(
         acc = stats.projects[project]
         snapshot = _snapshot_for_project(latest_snapshots, acc)
 
-        # CLAUDE_CODE_AUTO_COMPACT_WINDOW, when set, beats the setting.
-        configured_window = _window_of(snapshot)
+        # CLAUDE_CODE_AUTO_COMPACT_WINDOW, when set, beats the setting; a
+        # window saved for the project's main model beats the flat one.
+        main_model = _main_model(acc)
+        configured_window = _window_of(snapshot, main_model)
         if snapshot is None and everywhere:
             configured_window = _newest_window(everywhere)
 
@@ -1842,7 +1879,7 @@ def _build_autocompact_table(
 
         keys = {*acc.snapshot_keys, acc.project}
         own_snapshots = [snap for snap in everywhere if snap.data.get("project_slug") in keys]
-        under = _sessions_under_window(acc, own_snapshots, configured_window)
+        under = _sessions_under_window(acc, own_snapshots, configured_window, main_model)
         records = [r for r in acc.compaction_records if under is None or r.session_id in under]
 
         observed_threshold = compaction.effective_autocompact_threshold(records)
@@ -1854,10 +1891,21 @@ def _build_autocompact_table(
             and configured_window > CLAUDE_CODE_AUTOCOMPACT_BUFFER_TOKENS
             else None
         )
+        # With no window set, Claude Code picks one for the model: 400K on
+        # current 1M-context models from 2.1.334. Summaries that fit it
+        # show the sessions ran under it; past it, they ran under the whole
+        # window (an older version, or a case Claude Code keeps it whole).
+        default_window = (
+            _auto_window(acc, {r.session_id for r in records}, pricing)
+            if not (isinstance(configured_window, (int, float)) and configured_window)
+            else None
+        )
         if observed_threshold is None:
             implied_buffer = None
         elif isinstance(configured_window, (int, float)) and configured_window:
             implied_buffer = configured_window - observed_threshold
+        elif default_window is not None and observed_threshold <= default_window:
+            implied_buffer = default_window - observed_threshold
         else:
             implied_buffer = window_size - observed_threshold
             if implied_buffer < 0 and source == "assumed":
@@ -1910,8 +1958,10 @@ def _build_autocompact_table(
             "the rate card, for the model setting. \"Window from\" says which.",
             f"Claude Code summarises {CLAUDE_CODE_AUTOCOMPACT_BUFFER_TOKENS:,} tokens below your auto-compact "
             "window. So \"Room left\" is your window setting minus \"Summarised at\", "
-            f"about {CLAUDE_CODE_AUTOCOMPACT_BUFFER_TOKENS:,}. It is the model's window minus "
-            "\"Summarised at\" only when no window setting is known. Only summaries from sessions that "
+            f"about {CLAUDE_CODE_AUTOCOMPACT_BUFFER_TOKENS:,}. With no window setting, Claude Code picks the "
+            "window for the model: from Claude Code 2.1.334, 400,000 on current models with a 1M-token "
+            "window. \"Room left\" is then that window minus \"Summarised at\" when the summaries fit it, "
+            "and the model's window minus \"Summarised at\" otherwise. Only summaries from sessions that "
             "started under the setting shown are compared with it.",
             "\"Differs from setting\" is yes when \"Summarised at\" is more "
             "than 10% away from where your auto-compact window setting should "

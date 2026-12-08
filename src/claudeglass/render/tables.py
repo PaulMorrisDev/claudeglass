@@ -68,7 +68,7 @@ def format_cell(value, kind: str, currency: str = "USD", units: "Units | None" =
     - money: 2 decimal places with a trailing currency code,
       e.g. ``12.34 USD`` -- or, when ``units`` is given (the hard
       constraint: amounts follow the billing mode, ``units.Units.money``),
-      that amount phrased for the billing mode: a Pro/Max share of the
+      that amount phrased for the billing mode: a Pro/Max/Ultra share of the
       weekly usage limit with its list-price equivalent alongside, or the
       plain currency-suffixed figure for API billing. ``currency`` is
       only the fallback used when ``units`` is absent or the value isn't

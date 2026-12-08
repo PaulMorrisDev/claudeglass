@@ -581,13 +581,15 @@ def effort_level_env_set(snapshot: Snapshot | None) -> bool:
     return bool(isinstance(layers, dict) and layers.get("effort_level_env_set"))
 
 
-def auto_compact_window(snapshot: Snapshot | None) -> int | None:
+def auto_compact_window(snapshot: Snapshot | None, model: str | None = None) -> int | None:
     """The auto-compact window, in tokens, a session under ``snapshot``
     runs at: ``CLAUDE_CODE_AUTO_COMPACT_WINDOW`` when it's set (clamped to
-    the documented range, as Claude Code does), else the effective
-    ``autoCompactWindow``. ``None`` when neither is known, including a
-    variable whose value the snapshot didn't keep: the setting isn't
-    what applied then."""
+    the documented range, as Claude Code does), else the window set for
+    ``model`` (:func:`model_compact_window_setting`). ``None`` when neither
+    is known, including a variable whose value the snapshot didn't keep
+    (the setting isn't what applied then), and when the window is ``auto``
+    or unset: Claude Code then picks one for the model
+    (``pricing.default_compact_window``)."""
     if snapshot is None:
         return None
     if auto_compact_window_env_set(snapshot):
@@ -597,10 +599,49 @@ def auto_compact_window(snapshot: Snapshot | None) -> int | None:
             return None
         low, high = _AUTO_COMPACT_WINDOW_RANGE
         return min(max(value, low), high)
-    value = effective_config(snapshot).get("autoCompactWindow")
+    value = model_compact_window_setting(snapshot, model)
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return int(value)
     return None
+
+
+def model_compact_window_setting(snapshot: Snapshot, model: str | None) -> object:
+    """The ``autoCompactWindow`` the settings files give ``model``: a number
+    of tokens, ``"auto"``, or ``None`` when none is set. ``/autocompact``
+    saves a model's own window in ``modelSettings`` (docs/en/model-config,
+    "Set the auto-compact window"). Within one file that entry replaces the
+    flat ``autoCompactWindow``; a flat value in a higher file still wins,
+    as ``profiles.goals.main_own_window`` reads it. Without ``model``, or
+    with no entry for it, the flat setting. Snapshots taken before the
+    config hook kept a model's window carry no entry, so they read the
+    flat setting as before."""
+    effective = effective_config(snapshot)
+    flat = effective.get("autoCompactWindow")
+    entries = effective.get("modelSettings")
+    if not model or not isinstance(entries, dict):
+        return flat
+    from .profiles.goals import _same_model
+
+    own = next(
+        (
+            entry["autoCompactWindow"]
+            for key, entry in entries.items()
+            if isinstance(entry, dict) and entry.get("autoCompactWindow") is not None and _same_model(str(key), model)
+        ),
+        None,
+    )
+    if own is None:
+        return flat
+    provenance = effective_provenance(snapshot)
+    flat_layer, own_layer = provenance.get("autoCompactWindow"), provenance.get("modelSettings")
+    if (
+        flat is not None
+        and flat_layer in SETTINGS_LAYER_NAMES
+        and own_layer in SETTINGS_LAYER_NAMES
+        and SETTINGS_LAYER_NAMES.index(flat_layer) < SETTINGS_LAYER_NAMES.index(own_layer)
+    ):
+        return flat
+    return own
 
 
 def effective_config_in_force(snapshot: Snapshot) -> dict:

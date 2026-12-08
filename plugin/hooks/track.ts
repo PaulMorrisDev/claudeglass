@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, TurnUsage } from 'claude-code'
+import type { EngineInterface, ModelCompleteResult, Register, SessionPromptCache, TurnUsage } from 'claude-code'
 
 import type { GlassCompaction, GlassRequest, GlassSettings, GlassSnap } from '../types'
 import { armCacheClock, stopCacheClock } from './cacheclock'
@@ -9,13 +9,13 @@ import { drainShown, endCoach, resetCoach } from './coach-mem'
 import { beat, keepBeating, leave } from './heartbeat'
 import type { Io } from './io'
 import { emptySnap, flags, flushNow, forget, live, restart, touch } from './live'
-import { cacheState } from './lib/cache.js'
+import { DEFAULT_TTL_SECONDS, parseTtl } from './lib/cache.js'
 import { countedRows, readContext, toolGrowth, withCounted } from './lib/context.js'
-import { priceUsage, ratesFor } from './lib/pricing.js'
+import { countsModCalls, priceUsage, ratesFor } from './lib/pricing.js'
 import { detectRebuild } from './lib/rebuild.js'
 import { addEvent, announcePresent, isSurface, seconds, settleAfterReply, settleAtEnd, writeSensor } from './sensor'
 import { getSettings, reloadSettings } from './settings'
-import { coldMin } from './view'
+import { cacheNow, coldMin, ttlOf } from './view'
 
 // Claude Code reads a state reference only where its literal is written, so each file that
 // reads one declares it (the contract is types/index.d.ts).
@@ -272,20 +272,29 @@ function countStartup($: EngineInterface, io: Io, snap: GlassSnap): void {
 }
 
 /**
+ * Claude Code's cost figure less the mod's own model calls (`ownUsd`), which from 2.1.325 it counts too: the figure a
+ * reply's cost is measured on. Null before Claude Code has given one.
+ */
+function netCost(snap: GlassSnap): number | null {
+  return snap.cost === null ? null : snap.cost - snap.ownUsd
+}
+
+/**
  * Claude Code's cost figure, when it moves, is the reply's cost: during a reply it replaces
  * the estimate from the requests priced so far (later requests add to it); after a reply that
  * ended before any figure arrived it settles that reply's cost.
  */
 function settleCost(snap: GlassSnap): void {
-  if (snap.cost === null) return
+  const cost = netCost(snap)
+  if (cost === null) return
   if (snap.turnStartCost === null) {
     // The first figure since a reply began without one: what the session cost before that reply is not known (a resumed
     // session may start from Claude Code's whole ledger), so the base is what leaves this reply at its estimate. The
     // estimate stands for the reply; the figures that follow settle the replies after it.
-    if (snap.turnId !== null) snap.turnStartCost = Math.max(0, snap.cost - snap.turnUsd)
+    if (snap.turnId !== null) snap.turnStartCost = Math.max(0, cost - snap.turnUsd)
     return
   }
-  const spent = snap.cost - snap.turnStartCost
+  const spent = cost - snap.turnStartCost
   if (!(spent > 0)) return
   if (snap.turnAt !== null) {
     snap.turnUsd = spent
@@ -317,6 +326,53 @@ async function measure($: EngineInterface, snap: GlassSnap, cost: number | undef
 }
 
 /**
+ * Takes in the main conversation's prompt cache as Claude Code reports it (2.1.333 on): when it expires and how long it
+ * lives. An older Claude Code reports none, and a report with nothing cached (caching off) has no expiry: the countdown
+ * then runs from the last request. True when the expiry moved.
+ */
+function takeCache(snap: GlassSnap, cache: SessionPromptCache | undefined): boolean {
+  if (cache === undefined) return false
+  const endsAt = typeof cache.expiresAt === 'number' && Number.isFinite(cache.expiresAt) ? cache.expiresAt : null
+  const ttl = parseTtl(cache.ttl)
+  const moved = endsAt !== snap.cacheEndsAt
+  snap.cacheEndsAt = endsAt
+  snap.cacheTtl = ttl !== null && ttl > 0 ? ttl : null
+  return moved
+}
+
+/**
+ * Takes in one of the mod's own model calls (/glass tighten, the Checkpoint's model check), made with the model `asked`.
+ * From 2.1.325 Claude Code's cost counts an answered one, so it is priced from its usage and kept apart (`ownUsd`), and
+ * a reply's cost leaves it out. Claude Code's figure is read again with it, so the two move together.
+ */
+export async function countOwnCall($: EngineInterface, answer: ModelCompleteResult, asked: string): Promise<void> {
+  if (!answer.isAnswered) return
+  let version: string
+  try {
+    version = (await $.session.version()).version
+  } catch {
+    // No version to read: a Claude Code older than the counting.
+    return
+  }
+  if (!countsModCalls(version)) return
+  try {
+    const io = kit($)
+    const snap = await ensure($)
+    const settings = await getSettings(io)
+    // A completion's cache, when it writes one, lives five minutes.
+    const usd = priceUsage(ratesFor(settings.models, answer.model ?? asked), answer.usage, DEFAULT_TTL_SECONDS)
+    if (!(usd > 0)) return
+    const cost = (await $.session.usage()).cost?.usd
+    snap.ownUsd += usd
+    if (typeof cost === 'number') snap.cost = cost
+    settleCost(snap)
+    await touch(io)
+  } catch (error) {
+    $.ui.log(`claudeglass: own model call ${String(error)}`, { to: 'debug' })
+  }
+}
+
+/**
  * A new main reply begins: the cold-send check, then the reply's own figures start over. Its cost is measured from
  * what the session had cost, or from where the last reply's estimate ends when that is more and Claude Code hasn't
  * settled that reply yet (its measurement may arrive after this reply has begun, and must not be counted in this one;
@@ -327,16 +383,17 @@ async function measure($: EngineInterface, snap: GlassSnap, cost: number | undef
 function beginReply(snap: GlassSnap, settings: GlassSettings, now: number, turnId: string, fresh: boolean): void {
   stopCacheClock()
   const ctx = snap.reading?.tokens ?? snap.reqs[snap.reqs.length - 1]?.ctx ?? 0
-  if (snap.lastTs !== null && ctx >= coldMin(settings) && !cacheState(snap.lastTs, now, settings.ttl).isWarm) {
+  if (snap.lastTs !== null && ctx >= coldMin(settings) && !cacheNow(snap, settings, now).isWarm) {
     addEvent(snap, { ts: seconds(now), event: 'cold_send', outcome: flags.coldWarned ? 'warned' : 'unwarned' })
   }
   flags.coldWarned = false
   drainShown(snap)
   const unsettled = snap.turnId !== null && !snap.turnExact
   const lastEnd = unsettled && snap.turnStartCost !== null ? snap.turnStartCost + snap.turnUsd : null
+  const cost = netCost(snap)
   snap.turnAt = now
   snap.turnId = turnId
-  snap.turnStartCost = snap.cost === null ? (fresh && snap.replies === 0 ? 0 : null) : lastEnd === null ? snap.cost : Math.max(snap.cost, lastEnd)
+  snap.turnStartCost = cost === null ? (fresh && snap.replies === 0 ? 0 : null) : lastEnd === null ? cost : Math.max(cost, lastEnd)
   snap.turnUsd = 0
   snap.turnExact = false
   snap.turnReqs = 0
@@ -374,7 +431,7 @@ async function recordRequest(
   }
 
   const rates = ratesFor(settings.models, model)
-  const ttl = settings.ttl
+  const ttl = ttlOf(snap, settings)
   const rebuild = detectRebuild(prev, request, settings.rebuild, ttl, snap.firstCr)
   if (rebuild !== null) {
     addEvent(snap, { ts: seconds(now), event: 'rebuild', kind: rebuild.cause, outcome: rebuild.expected ? 'expected' : 'unexpected' })
@@ -473,6 +530,8 @@ export const register: Register = on => {
       const snap = await ensure($)
       await measure($, snap, e.cost?.usd, e.rateLimits)
       const settings = await getSettings(io)
+      // An expiry that moved between replies (a fork, or a request of Claude Code's own, read the cache): the clock follows.
+      if (takeCache(snap, e.promptCache) && snap.turnAt === null && snap.replies > 0) await armCacheClock(io, snap, ttlOf(snap, settings))
       await beat(io, snap)
       const now = await $.clock.now()
       for (const listener of measureListeners) {
@@ -559,7 +618,8 @@ export const register: Register = on => {
         snap.history.push(last.ctx)
         if (snap.history.length > MAX_REPLIES) snap.history.splice(0, snap.history.length - MAX_REPLIES)
         // A reply the rates could not price (a model with no rate) is what Claude Code's cost moved by.
-        if (!(snap.turnUsd > 0) && snap.cost !== null && snap.turnStartCost !== null) snap.turnUsd = Math.max(0, snap.cost - snap.turnStartCost)
+        const cost = netCost(snap)
+        if (!(snap.turnUsd > 0) && cost !== null && snap.turnStartCost !== null) snap.turnUsd = Math.max(0, cost - snap.turnStartCost)
         settleAfterReply(snap, last.ctx)
         for (const listener of listeners) {
           try {
@@ -569,7 +629,7 @@ export const register: Register = on => {
           }
         }
         await writeSensor(io, snap)
-        await armCacheClock(io, snap, settings.ttl)
+        await armCacheClock(io, snap, ttlOf(snap, settings))
         countStartup($, io, snap)
       }
       await touch(io)

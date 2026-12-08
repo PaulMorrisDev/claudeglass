@@ -1,11 +1,14 @@
 /* claudeglass mod: lib/cache.js
  *
- * The cache countdown. The mod gets no cache fields from Claude Code, so
- * warm or cold is worked out from the time since the last reply and the
- * cache lifetime, as the status line's "cache est 5m 04:12" does
- * (src/claudeglass/statusline.py: _fmt_cache_estimate, _cache_remaining_s,
- * resolve_effective_ttl, _format_mmss). Time is always passed in as
- * milliseconds; nothing here reads a clock.
+ * The cache countdown. From 2.1.333 Claude Code tells the mod when the main
+ * conversation's prompt cache expires and how long it lives (`promptCache`
+ * in `$.session.usage()` and `session.measure`), and that decides. Older
+ * versions say nothing, so there warm or cold is worked out from the time
+ * since the last reply and the cache lifetime, as the status line's
+ * "cache est 5m 04:12" does (src/claudeglass/statusline.py:
+ * _fmt_cache_estimate, _cache_remaining_s, resolve_effective_ttl,
+ * _format_mmss). Time is always passed in as milliseconds; nothing here
+ * reads a clock.
  */
 
 /**
@@ -37,22 +40,23 @@ function roundHalfEven(x) {
 }
 
 /**
- * Whether a cache written at `lastResponseMs` is still alive at `nowMs`,
- * and for how long. A reply stamped ahead of `nowMs` (clock skew) never
- * shows more than a full lifetime. With no reply yet (`null`) the cache is
+ * Whether the cache is still alive at `nowMs`, and for how long. When
+ * Claude Code said when it expires (`expiresAtMs`), that decides; else it
+ * runs for a lifetime from `lastResponseMs`. Either way it never shows more
+ * than a full lifetime (clock skew). With neither (`null`) the cache is
  * cold with nothing left.
  * @param {number|null|undefined} lastResponseMs  When the last reply finished, in epoch ms.
  * @param {number} nowMs
  * @param {number} ttlSeconds  The cache lifetime, 300 or 3600 in practice.
+ * @param {number|null} [expiresAtMs]  When Claude Code says the cache expires, in epoch ms.
  * @returns {CacheState}
  */
-export function cacheState(lastResponseMs, nowMs, ttlSeconds) {
+export function cacheState(lastResponseMs, nowMs, ttlSeconds, expiresAtMs) {
   var ttlMs = ttlSeconds * 1000;
-  if (typeof lastResponseMs !== "number" || !isFinite(lastResponseMs) || !(ttlMs > 0)) {
-    return { isWarm: false, remainingMs: 0, fractionLeft: 0 };
-  }
-  var remaining = Math.min(ttlMs - (nowMs - lastResponseMs), ttlMs);
-  if (remaining <= 0) return { isWarm: false, remainingMs: 0, fractionLeft: 0 };
+  var remaining = 0;
+  if (typeof expiresAtMs === "number" && isFinite(expiresAtMs)) remaining = Math.min(expiresAtMs - nowMs, ttlMs);
+  else if (typeof lastResponseMs === "number" && isFinite(lastResponseMs)) remaining = Math.min(ttlMs - (nowMs - lastResponseMs), ttlMs);
+  if (!(ttlMs > 0) || !(remaining > 0)) return { isWarm: false, remainingMs: 0, fractionLeft: 0 };
   return { isWarm: true, remainingMs: remaining, fractionLeft: remaining / ttlMs };
 }
 

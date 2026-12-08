@@ -2,13 +2,17 @@
 
 Claude Code auto-compacts a session once its context nears
 `autoCompactWindow` tokens — observed in config snapshots (e.g.
-`300000`; a model's own context window is typically 1,000,000 for a
-"[1m]"-aliased model, 200,000 otherwise, per `context_budget.py`'s own
-assumed-window constants). `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, while
-it's set, overrides the setting, so it's the window that counts then
-(`snapshots.auto_compact_window`). That single number is a real,
-user-settable lever, and it trades off two costs directly against each
-other:
+`300000`, or a window `/autocompact` saved for the session's model in
+`modelSettings`). `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, while it's set,
+overrides the setting, so it's the window that counts then
+(`snapshots.auto_compact_window`). With no window set, Claude Code picks
+one for the model: from Claude Code 2.1.334, 400,000 on current models
+with a 1M-token context window (they compact at about 367,000), and the
+model's whole context window otherwise (`pricing.default_compact_window`;
+the rate card's `auto_compact_window_tokens`). Claude Code 2.1.334 rolled
+the 400,000 default out gradually, so an early session may have kept the
+whole window. That single number is a real, user-settable lever, and it
+trades off two costs directly against each other:
 
 - **Compacting less often** (a larger window, or `none` at all) means
   every turn keeps carrying a bigger context, priced at the cheap
@@ -234,10 +238,13 @@ Printed verbatim in the report section's own notes (`ASSUMPTIONS`):
 `report.build_report` builds a per-session `snapshot_windows` map as it
 classifies each session (the window in the config snapshot the session's
 own project had when it started, via `snapshots.snapshot_for`:
-`CLAUDE_CODE_AUTO_COMPACT_WINDOW` when it's set, else the effective
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` when it's set, else the window saved for
+the session's first model in `modelSettings`, else the effective
 `autoCompactWindow`, less any `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`). The same
 map feeds the re-cache table's "very large context" bar and the
-scorecard's context-hygiene bands, and the sweep, which calls
+scorecard's context-hygiene bands (where a session with no window set
+counts the one Claude Code picks for its model,
+`recache.window_in_force`), and the sweep, which calls
 `compaction_sim.simulate_compaction_windows(all_results, rates, snapshot_windows, thresholds)`
 and appends `compaction_sim.build_section(...)` after the `carry`
 section. `recommend.recommend()` then runs

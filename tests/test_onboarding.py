@@ -190,7 +190,7 @@ def test_gather_answers_interactive_prompts_and_accepts_input():
 
 @pytest.mark.parametrize(
     ("typed", "expected"),
-    [("Max", "subscription"), ("pro", "subscription"), (" API ", "api"), ("auto", "auto")],
+    [("Max", "subscription"), ("pro", "subscription"), ("Ultra", "subscription"), (" API ", "api"), ("auto", "auto")],
 )
 def test_gather_answers_billing_accepts_plan_names(typed, expected):
     stdin = io.StringIO(typed + "\n" + "\n" * 6)

@@ -775,7 +775,7 @@ def load_project_configs(config_dir: str | Path | None = None) -> dict[str, Proj
 def _usage_log_has_rate_limits(config_dir: Path) -> bool:
     """Whether ``<config_dir>/usage-log.csv`` holds any usage-limit
     reading (a ``five_hour``/``seven_day`` row with a used percentage).
-    Claude Code only reports usage limits to Pro and Max plans, so one
+    Claude Code only reports usage limits to Pro, Max and Ultra plans, so one
     such row means a subscription."""
     path = config_dir / "usage-log.csv"
     if not path.exists():
@@ -800,12 +800,12 @@ def resolve_billing(config: Config, config_dir: Path) -> None:
         config.billing_source = "set in config.toml"
     elif _usage_log_has_rate_limits(config_dir):
         config.billing = "subscription"
-        config.billing_source = "automatic: usage-limit readings were found, so this is a Pro or Max plan"
+        config.billing_source = "automatic: usage-limit readings were found, so this is a Pro, Max or Ultra plan"
     else:
         config.billing = "api"
         config.billing_source = (
             "automatic: no usage-limit readings found, so amounts are pay-per-token. "
-            "Set billing in config.toml if you have a Pro or Max plan"
+            "Set billing in config.toml if you have a Pro, Max or Ultra plan"
         )
 
 

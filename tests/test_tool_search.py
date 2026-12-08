@@ -1062,7 +1062,7 @@ def test_an_id_named_server_is_a_connector_only_when_nothing_else_names_it():
 
 
 BUILT_INS = ["computer-use", "visualize", "Claude_Browser", "Claude_Preview", "ccd_session", "ccd_directory",
-             "terminal", "scheduled-tasks", "mcp-registry"]
+             "terminal", "scheduled-tasks", "mcp-registry", "easel"]
 
 
 @pytest.mark.parametrize("server", BUILT_INS)

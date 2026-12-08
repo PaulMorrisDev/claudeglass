@@ -9,6 +9,7 @@ import { fill } from './lib/text.js'
 import { OPEN_ARGS, STARTUP_OPEN_ARGS } from './pane'
 import { runTighten, TIGHTEN_OPEN } from './tighten'
 import type { TightenKit } from './tighten'
+import { countOwnCall } from './track'
 
 // Claude Code reads a state reference only where its literal is written, so each file that
 // reads one declares it (the contract is types/index.d.ts).
@@ -33,6 +34,7 @@ function tightenKit($: EngineInterface): TightenKit {
     complete: async (system, prompt, maxTokens) => {
       try {
         const answer = await $.model.complete({ model: 'haiku', system, prompt, maxTokens, effort: 'low', timeoutMs: 60000 })
+        await countOwnCall($, answer, 'haiku')
         if (!answer.isAnswered) return { reason: answer.reason }
         return { text: answer.text, input: answer.usage.input_tokens, output: answer.usage.output_tokens }
       } catch {

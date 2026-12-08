@@ -20,12 +20,15 @@ export function stopCacheClock(): void {
   ticking = null
 }
 
-/** Arms the wake-ups for the cache a reply just wrote, counted from `lastTs` for `ttlSeconds`. */
+/**
+ * Arms the wake-ups for the cache a reply just wrote: to when Claude Code says it expires (`cacheEndsAt`), else
+ * `ttlSeconds` from `lastTs`.
+ */
 export async function armCacheClock(io: Io, snap: GlassSnap, ttlSeconds: number): Promise<void> {
   stopCacheClock()
   if (snap.lastTs === null || !(ttlSeconds > 0)) return
   const ttlMs = ttlSeconds * 1000
-  const endsAt = snap.lastTs + ttlMs
+  const endsAt = snap.cacheEndsAt ?? snap.lastTs + ttlMs
   const opensAt = endsAt - ttlMs * WINDOW
   const now = await io.now()
   if (now >= endsAt + TICK_MS) return

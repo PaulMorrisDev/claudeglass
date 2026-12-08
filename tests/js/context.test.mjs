@@ -19,7 +19,7 @@ const { fill, joinParts } = await load("text.js");
 const { formatTokens, formatAmount, formatAmountCell, amountText, moneySymbol } = await load("units.js");
 const { noteAllowed, mayShow, stamp } = await load("rest.js");
 const { cacheState, formatClock, resolveTtl, parseTtl } = await load("cache.js");
-const { resolveModel, ratesFor, priceUsage } = await load("pricing.js");
+const { resolveModel, ratesFor, priceUsage, countsModCalls } = await load("pricing.js");
 
 // What the spike saw: a 1M model with compaction set at 300k.
 function spikeContext(overrides = {}) {
@@ -277,6 +277,36 @@ test("cacheState counts down and goes cold", () => {
   assert.deepEqual(cacheState(null, 5, 300), { isWarm: false, remainingMs: 0, fractionLeft: 0 });
   // A reply stamped ahead of this clock never shows more than a full lifetime.
   assert.equal(cacheState(10000, 0, 300).remainingMs, 300000);
+});
+
+test("cacheState goes by the expiry Claude Code reports, when it reports one", () => {
+  // A fork read the cache after the reply: it lives on past a lifetime from the reply.
+  const state = cacheState(1000, 1000 + 400000, 300, 1000 + 500000);
+  assert.equal(state.isWarm, true);
+  assert.equal(state.remainingMs, 100000);
+  assert.equal(formatClock(state.remainingMs), "01:40");
+  assert.equal(state.fractionLeft, 100000 / 300000);
+  // An hour's cache, with the report and with none.
+  assert.equal(cacheState(1000, 1000 + 1800000, 3600, 1000 + 3600000).remainingMs, 1800000);
+  assert.equal(cacheState(1000, 1000 + 1800000, 3600).remainingMs, 1800000);
+  // Gone at the reported expiry, before a lifetime from the reply has passed.
+  assert.deepEqual(cacheState(1000, 1000 + 60000, 300, 1000 + 60000), { isWarm: false, remainingMs: 0, fractionLeft: 0 });
+  // A report with no reply seen, and one ahead of this clock: never more than a full lifetime.
+  assert.equal(cacheState(null, 0, 300, 60000).remainingMs, 60000);
+  assert.equal(cacheState(null, 0, 300, 9000000).remainingMs, 300000);
+  // A missing or broken expiry leaves the countdown to the reply.
+  assert.equal(cacheState(1000, 1000 + 75000, 300, null).remainingMs, 225000);
+  assert.equal(cacheState(1000, 1000 + 75000, 300, NaN).remainingMs, 225000);
+  assert.deepEqual(cacheState(1000, 2000, 0, 5000), { isWarm: false, remainingMs: 0, fractionLeft: 0 });
+});
+
+test("countsModCalls is true from 2.1.325, the release whose cost counts a mod's own model calls", () => {
+  for (const version of ["2.1.325", "2.1.339", "2.1.400", "2.2.0", "3.0.0", "2.1.325-dev.20261201.t101500.sha1a2b3c4", " 2.1.339"]) {
+    assert.equal(countsModCalls(version), true, version);
+  }
+  for (const version of ["2.1.324", "2.1.286", "2.0.999", "1.9.400", "", "dev", "2.1", null, undefined, 2.1]) {
+    assert.equal(countsModCalls(version), false, String(version));
+  }
 });
 
 test("resolveTtl and parseTtl read what the status line reads", () => {

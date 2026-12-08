@@ -201,7 +201,7 @@ Only variable **names** are ever recorded (`env_names`), never values,
 with one deliberate exception below. Captured names are anything
 matching a prefix in `ANTHROPIC_*` / `CLAUDE_*` / `OTEL_*`, plus a fixed
 list of irregularly-named levers: `MAX_THINKING_TOKENS`,
-`DISABLE_NON_ESSENTIAL_MODEL_CALLS`, `MAX_MCP_OUTPUT_TOKENS`,
+`MAX_MCP_OUTPUT_TOKENS`,
 `BASH_MAX_OUTPUT_LENGTH`. The `CLAUDE_*`/`ANTHROPIC_*` prefixes alone
 already cover most of the documented Claude Code levers by name —
 `CLAUDE_CODE_SUBAGENT_MODEL(_FORCE)`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`,
@@ -211,12 +211,21 @@ without needing an individual name added; `OTEL_*` covers OpenTelemetry
 export configuration the same way.
 
 **Exception — numeric caps** (`env_numeric_caps`): `MAX_THINKING_TOKENS`,
-`MAX_MCP_OUTPUT_TOKENS`, `BASH_MAX_OUTPUT_LENGTH`, and
-`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` are limits, not secrets or content —
-the integer value itself is recorded alongside the name. A value that
-doesn't parse as an integer is silently skipped from
-`env_numeric_caps` (the name still appears in `env_names`). Every other
-captured environment variable stays names-only.
+`MAX_MCP_OUTPUT_TOKENS`, `BASH_MAX_OUTPUT_LENGTH`,
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and
+`CLAUDE_CODE_MAX_OUTPUT_TOKENS` are limits, not secrets or content —
+the integer value itself is recorded alongside the name. A value is read
+as Claude Code reads it: a whole number, or one with a `k` or `M` suffix
+(`400k` and `1M` are 400,000 and 1,000,000), which
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` takes from Claude Code 2.1.304 and every
+numeric variable from 2.1.339. A value that doesn't parse that way is
+silently skipped from `env_numeric_caps` (the name still appears in
+`env_names`). Every other captured environment variable stays names-only.
+
+**Exception — a model's own settings** (`modelSettings`): each entry keeps
+only its `effortLevel` and its `autoCompactWindow` (a number of tokens or
+`"auto"`), where `/autocompact` saves a model's window. A session's window
+is read from the entry for its model, so a window saved that way counts.
 
 ## Deep-merged `effective_*` collections (COV-03)
 

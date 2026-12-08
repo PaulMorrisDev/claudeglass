@@ -1,7 +1,7 @@
 """Amounts in the units that matter for your billing mode.
 
 A pay-per-token (API) user pays list price, so a saving is a dollar
-figure. A Pro or Max user pays a flat fee and is limited by usage
+figure. A Pro, Max or Ultra user pays a flat fee and is limited by usage
 windows, so a dollar figure means little; what matters is how much of
 the weekly usage limit a change frees up.
 

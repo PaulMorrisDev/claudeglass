@@ -1539,16 +1539,16 @@ class TtlStats:
         return list(self._subagent_mtimes_ns)
 
 
-#: What changes for a Pro or Max plan, per Claude Code's prompt-caching
+#: What changes for a Pro, Max or Ultra plan, per Claude Code's prompt-caching
 #: docs ("Which TTL each request gets", "Choose the TTL yourself"): the
 #: defaults differ by request bucket, and only while the plan draws on
-#: extra usage credits does the main session drop to 5 minutes and an
+#: usage credits does the main session drop to 5 minutes and an
 #: agent file's ``cacheTtl: 1h`` stop applying. Settings keys still apply
 #: then. Nothing this tool reads says which replies ran on usage credits
 #: (see ``build_section``), so the note says so.
 _SUBSCRIPTION_TTL_NOTE = (
-    "On a Pro or Max plan, Claude Code keeps the main session's cache for 1 hour and a subagent's for"
-    " 5 minutes by default, while you are within your plan's usage. Once the plan draws on extra usage"
+    "On a Pro, Max or Ultra plan, Claude Code keeps the main session's cache for 1 hour and a subagent's for"
+    " 5 minutes by default, while you are within your plan's usage. Once the plan draws on usage"
     " credits, the main session drops to 5 minutes and a 1-hour lifetime set in an agent file is ignored;"
     " promptCacheTtl and subagentPromptCacheTtl in settings.json still apply. This report can't tell which"
     " replies ran on usage credits, so its advice assumes a lifetime you set applies to every reply."

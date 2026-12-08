@@ -261,6 +261,21 @@ test("cold_return needs a gap past the cache lifetime and a big enough context",
   assert.equal(coldHint(null, NOW, false, none, TH), null);
 });
 
+test("the cache's expiry, when Claude Code reports it, decides whether it has gone", () => {
+  const none = { stopped: false, reset: null };
+  // A fork read the cache 100 seconds before now: still warm, though the reply was 400 seconds ago.
+  const kept = { ctx: 150_000, at: NOW - 400, ttl: 300, endsAt: NOW + 200 };
+  assert.equal(coldHint(kept, NOW, false, none, TH), null);
+  assert.equal(pollHint(true, kept, NOW, true)?.kind, "status_poll");
+  // Gone at the reported expiry: the hint gives the idle time since the reply.
+  const gone = { ...kept, at: NOW - 120, endsAt: NOW - 1 };
+  assert.deepEqual(coldHint(gone, NOW, false, none, TH)?.fields, { idle: 120, ctx: 150_000 - TH.warm_prefix_tokens });
+  assert.equal(pollHint(true, gone, NOW, true), null);
+  assert.equal(coldHint({ ...gone, endsAt: NOW }, NOW, false, none, TH), null);
+  // No expiry reported: a lifetime from the reply, as before.
+  assert.equal(coldHint({ ...kept, endsAt: null }, NOW, false, none, TH)?.kind, "cold_return");
+});
+
 test("cold_return is silent after a compaction, and after a usage limit you came back to early", () => {
   const last = { ctx: 150_000, at: NOW - 4000, ttl: 3600 };
   assert.equal(coldHint(last, NOW, true, { stopped: false, reset: null }, TH), null);

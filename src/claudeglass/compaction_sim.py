@@ -212,11 +212,14 @@ ASSUMPTIONS: list[str] = [
 #: docstring's "no candidate window" identity).
 #:
 #: D2/COV-12: widened past 500_000 to cover the natively-1M-context
-#: models (Fable 5.1, Fable 5, Sonnet 5.5, Sonnet 5, Sonnet 4.6, Opus
-#: 4.6+ -- V24), which compact by default at about 967,000 tokens
-#: rather than the ~200k a pre-Fable-5 model assumes; a corpus running
-#: one of those models would otherwise never see a realistic candidate
-#: near its actual window.
+#: models (the Mythos and Fable models, Sonnet 5.5, Sonnet 5, Sonnet 4.6,
+#: Haiku 5.5, Opus 4.6+ -- V24), whose whole window compacts at about
+#: 967,000 tokens rather than the ~200k a pre-Fable-5 model assumes; a
+#: corpus running one of those models would otherwise never see a
+#: realistic candidate near its actual window. From Claude Code 2.1.334
+#: the window Claude Code picks when none is set is 400,000 on the current
+#: ones (``pricing.default_compact_window``), so their sessions compact at
+#: about 367,000 unless a setting asks for more.
 #: A window at or above the one a session ran at replays unchanged (a real
 #: compaction is kept and the context never reaches the candidate's trigger),
 #: so the rows above the observed window all equal ``none``.

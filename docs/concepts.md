@@ -116,12 +116,12 @@ layer per TTL entry. A cache entry has a time-to-live of **5 minutes
 or 1 hour**. Claude Code picks it per request, from two buckets
 ([prompt-caching docs](https://code.claude.com/docs/en/prompt-caching#which-ttl-each-request-gets)):
 
-| Request bucket | Pro or Max plan, within plan usage | Usage credits, API key or cloud provider |
+| Request bucket | Pro, Max or Ultra plan, within plan usage | Usage credits, API key or cloud provider |
 |---|---|---|
 | Main conversation | 1 hour | 5 minutes |
 | Everything else (subagents, workflows, teammates, forks, compaction, session titles) | 5 minutes | 5 minutes |
 
-"Usage credits" means a Pro or Max plan that has gone over its usage
+"Usage credits" means a Pro, Max or Ultra plan that has gone over its usage
 limit and is drawing on
 [extra usage](https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans).
 It does not mean every subscription. Claude Code then drops the main
@@ -169,7 +169,7 @@ measures this as each agent type's mean first-turn `cache_creation`.
 
 Two practical consequences worth designing around:
 
-- On a Pro or Max plan, a subagent's 1-hour TTL **works within plan
+- On a Pro, Max or Ultra plan, a subagent's 1-hour TTL **works within plan
   usage**, from either lever. Only while the plan is on usage credits
   does Claude Code ignore an agent file's `cacheTtl: 1h`;
   `subagentPromptCacheTtl` and `promptCacheTtl` still apply then. So

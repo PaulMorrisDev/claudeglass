@@ -1200,10 +1200,18 @@ APP_QUIT_PREFIX = "The app was quit while you were working"
 #: ``<synthetic>`` model). The parser names it ``session_limit`` or
 #: ``weekly_limit`` (``events.classify_synthetic_text``); the capture
 #: hook reads both, for ``cold_return``, which skips a return that follows
-#: one (:data:`LIMIT_LINE_PREFIXES`).
+#: one (:data:`LIMIT_LINE_PREFIXES`). Claude Code 2.1.312 "Changed usage
+#: limit messages to call the 5-hour window the "5-hour limit" instead of
+#: the "session limit"", so a 5-hour stop reads either way.
 SESSION_LIMIT_PREFIX = "You've hit your session limit"
+FIVE_HOUR_LIMIT_PREFIX = "You've hit your 5-hour limit"
 WEEKLY_LIMIT_PREFIX = "You've hit your weekly limit"
-LIMIT_LINE_PREFIXES = (SESSION_LIMIT_PREFIX, WEEKLY_LIMIT_PREFIX)
+#: The separate weekly limit on Fable models (the Ultra plan's, among
+#: others): "You've hit your Fable limit" (Claude Code 2.1.323), and its
+#: "You've reached your Fable limit for this week" form. A weekly
+#: limit, so the parser names it ``weekly_limit``.
+FABLE_LIMIT_PREFIXES = ("You've hit your Fable limit", "You've reached your Fable limit")
+LIMIT_LINE_PREFIXES = (SESSION_LIMIT_PREFIX, FIVE_HOUR_LIMIT_PREFIX, WEEKLY_LIMIT_PREFIX, *FABLE_LIMIT_PREFIXES)
 
 #: What a background task's finishing message starts with, however Claude
 #: Code writes it: as a user line, a queued command or a queue operation.

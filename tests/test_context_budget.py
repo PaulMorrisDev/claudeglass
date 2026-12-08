@@ -577,7 +577,7 @@ def test_autocompact_table_drift_true_when_far_from_configured(tmp_path):
     # |180000 - 100000| / 100000 = 0.8 > 0.10 -> drift.
     assert row[col["drift"]] is True
     assert row[col["context_window_source"]] == "assumed"
-    assert row[col["context_window_size"]] == 200_000
+    assert row[col["context_window_size"]] == context_budget._ASSUMED_CONTEXT_WINDOW_DEFAULT
 
 
 def test_autocompact_table_drift_false_when_close_to_configured(tmp_path):
@@ -657,9 +657,10 @@ def test_autocompact_table_bare_alias_on_1m_model_assumes_million_window(tmp_pat
 
 def test_autocompact_table_1m_alias_without_pricing_falls_back_to_default_window(tmp_path):
     """Without a rate card to resolve against, the table degrades to the
-    200k fallback rather than guessing -- same optional/degrade-
-    gracefully convention as ``limits.build_section``'s own ``pricing``
-    parameter."""
+    assumed window (1M: Claude Code's default models are natively 1M, and
+    from 2.1.323 it assumes 1M for a model id it doesn't recognise) rather
+    than resolving -- same optional/degrade-gracefully convention as
+    ``limits.build_section``'s own ``pricing`` parameter."""
     top = _build_session(tmp_path, "s1", session_id="sess_1", model="claude-sonnet-5")
     stats = context_budget.ContextBudgetStats()
     stats.add_session("proj-a", top)
@@ -668,7 +669,8 @@ def test_autocompact_table_1m_alias_without_pricing_falls_back_to_default_window
     table = next(t for t in section.tables if t.name == "context_budget_autocompact")
     col = {c.key: i for i, c in enumerate(table.columns)}
     row = table.rows[0]
-    assert row[col["context_window_size"]] == 200_000
+    assert row[col["context_window_size"]] == 1_000_000
+    assert row[col["context_window_source"]] == "assumed"
 
 
 def test_autocompact_table_no_alias_uses_default_window_even_with_1m_transcript_model(tmp_path):
@@ -682,7 +684,9 @@ def test_autocompact_table_no_alias_uses_default_window_even_with_1m_transcript_
     table = next(t for t in section.tables if t.name == "context_budget_autocompact")
     col = {c.key: i for i, c in enumerate(table.columns)}
     row = table.rows[0]
-    assert row[col["context_window_size"]] == 200_000
+    # The assumed window, not one read off the transcript's model.
+    assert row[col["context_window_size"]] == context_budget._ASSUMED_CONTEXT_WINDOW_DEFAULT
+    assert row[col["context_window_source"]] == "assumed"
 
 
 def _autocompact_row(stats, snapshots, project="proj-a", **kwargs):
@@ -2007,3 +2011,51 @@ def test_the_largest_tools_are_read_on_the_agent_types_measured_model(tmp_path):
     row = _row(_startup_tables(stats)["agent_startup_breakdown"], "agent_type", "Explore")
     assert row["model"] == "claude-haiku-4-5"
     assert row["largest_tools"] == f"Read {tokens_text(round(_tool_chars(_tool('Read', 300)) / 4.0))}"
+
+
+# -- the window Claude Code picks when none is set (2.1.334's 400K) ----------
+
+
+def _room_left(tmp_path, *, pre_tokens, version, snapshots=None):
+    top = _build_session(
+        tmp_path, "s1", session_id="sess_1", model="claude-opus-5-5", with_compaction=True, pre_tokens=pre_tokens
+    )
+    top.meta.claude_version = version
+    stats = context_budget.ContextBudgetStats()
+    stats.add_session("proj-a", top)
+    section = context_budget.build_section(stats, snapshots=snapshots, pricing=PRICING)
+    table = next(t for t in section.tables if t.name == "context_budget_autocompact")
+    col = {c.key: i for i, c in enumerate(table.columns)}
+    return {key: table.rows[0][i] for key, i in col.items()}
+
+
+def test_room_left_with_no_window_set_is_measured_from_the_400k_default(tmp_path):
+    # Claude Code 2.1.334+: "auto" is 400K on current 1M models, compacting at about 367K.
+    row = _room_left(tmp_path, pre_tokens=367_000, version="2.1.339")
+
+    assert row["configured_window"] is None
+    assert row["implied_buffer"] == pytest.approx(33_000)
+    assert row["drift"] is None  # no setting to drift from
+
+
+def test_room_left_falls_back_to_the_model_window_when_summaries_run_past_the_default(tmp_path):
+    # Past 400K the session ran under the whole window (an older version, or a
+    # case Claude Code keeps it whole), so that is what room is left in.
+    snapshot = _snapshot("proj-a", effective={"model": "opus"})
+    row = _room_left(tmp_path, pre_tokens=967_000, version="2.1.339", snapshots=[snapshot])
+
+    assert row["context_window_size"] == 1_000_000
+    assert row["implied_buffer"] == pytest.approx(33_000)
+
+
+def test_a_window_saved_for_the_projects_model_is_the_configured_window(tmp_path):
+    snapshot = _snapshot(
+        "proj-a",
+        effective={"modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 1_000_000}}},
+        effective_provenance={"modelSettings": "user"},
+    )
+    row = _room_left(tmp_path, pre_tokens=967_000, version="2.1.339", snapshots=[snapshot])
+
+    assert row["configured_window"] == 1_000_000
+    assert row["implied_buffer"] == pytest.approx(33_000)
+    assert row["drift"] is False

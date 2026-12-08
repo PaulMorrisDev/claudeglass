@@ -5,6 +5,7 @@ export const BUILT_IN = [
   "Claude_Preview",
   "claude-in-chrome",
   "computer-use",
+  "easel",
   "mcp-registry",
   "scheduled-tasks",
   "terminal",

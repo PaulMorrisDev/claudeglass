@@ -160,14 +160,16 @@ list of the servers the desktop app brings itself
 - **Built into the desktop app.** A desktop session is offered servers
   nobody added: computer use, the visualiser, the built-in browser and
   preview, Claude in Chrome, the app's own session, window and settings
-  servers (`ccd_...`), the scheduler, the terminal and the connector
-  registry. A name from
+  servers (`ccd_...`), the scheduler, the terminal, the connector
+  registry and `easel`, Claude Code's chart tool (2.1.330 on). A name from
   that closed list counts as built in when a desktop-app session
   offered it and your config doesn't list it. It is shown with its cost
   and the status `built in`, and is never marked `remove`: there is no
   connector to disconnect and no config entry to delete. The table's
   "How to turn it off" cell is filled only where a switch is known (the
-  computer use setting and `/chrome`, each marked as not verified).
+  computer use setting, `/chrome` and the automatic charts switch in
+  `/config`, each marked as not verified). A terminal session is offered
+  `easel` too, and there it is of unknown kind.
 - **Priced** per reply at the front-of-prompt rate: its share of the
   name list by length, its instructions, and its tools sent in full.
   That is a lower bound: a reply that rebuilt the cache paid its write

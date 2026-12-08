@@ -760,7 +760,6 @@ def test_widened_env_names_are_captured_by_name_only(home, project):
             "CLAUDE_CODE_USE_FOUNDRY": "1",
             "OTEL_SERVICE_NAME": "claude-code",
             "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4317",
-            "DISABLE_NON_ESSENTIAL_MODEL_CALLS": "1",
         },
     )
     assert result.returncode == 0
@@ -781,7 +780,6 @@ def test_widened_env_names_are_captured_by_name_only(home, project):
         "CLAUDE_CODE_USE_FOUNDRY",
         "OTEL_SERVICE_NAME",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "DISABLE_NON_ESSENTIAL_MODEL_CALLS",
     ):
         assert name in snapshot["env_names"], name
 
@@ -1814,3 +1812,70 @@ def test_a_writer_whose_name_has_65_to_128_characters_is_resolved_not_called_unu
     recorded = {n: {"tools": f.get("tools")} for n, f in hook._load_agents(agents, "user").items()}
     assert roles.unusable_writers(recorded) == 0
     assert roles.writers(recorded) == (name,)
+
+
+def _hook_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("snapshot_config_hook", _HOOK_PATH)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    return hook
+
+
+def test_model_settings_keep_a_models_own_auto_compact_window():
+    """/autocompact saves a model's window in modelSettings (docs/en/model-config),
+    so the window a session ran under needs it: a number of tokens or "auto",
+    and nothing else that entry holds."""
+    hook = _hook_module()
+
+    assert hook._redact_model_settings(
+        {
+            "claude-opus-5-5": {"autoCompactWindow": 1_000_000, "effortLevel": "high"},
+            "claude-fable-5-2": {"autoCompactWindow": "auto"},
+            "claude-sonnet-5-5": {"autoCompactWindow": "a lot", "somethingUnexpected": "should not leak"},
+        }
+    ) == {
+        "claude-opus-5-5": {"effortLevel": "high", "autoCompactWindow": 1_000_000},
+        "claude-fable-5-2": {"effortLevel": None, "autoCompactWindow": "auto"},
+        "claude-sonnet-5-5": {"effortLevel": None},
+    }
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("400000", 400_000),
+        (" 400000 ", 400_000),
+        ("400k", 400_000),
+        ("400K", 400_000),
+        ("1M", 1_000_000),
+        ("1m", 1_000_000),
+        ("0.5M", 500_000),
+        ("80", 80),
+        # Not a number Claude Code reads: left out, as before.
+        ("400000.5", None),
+        ("-5", None),
+        ("400kb", None),
+        ("not-a-number", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_numeric_env_values_read_k_and_m_suffixes(raw, expected):
+    assert _hook_module().parse_env_number(raw) == expected
+
+
+def test_env_numeric_caps_record_a_suffixed_window(home, project):
+    config_dir = home / ".claude" / "claudeglass"
+    stdin = json.dumps({"session_id": "s", "cwd": str(project)})
+    result = _run_hook(
+        config_dir=config_dir,
+        cwd=project,
+        stdin_text=stdin,
+        extra_env={"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400k", "MAX_THINKING_TOKENS": "32k"},
+    )
+    assert result.returncode == 0
+    caps = _latest_snapshot(config_dir)["env_numeric_caps"]
+    assert caps["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] == 400_000
+    assert caps["MAX_THINKING_TOKENS"] == 32_000

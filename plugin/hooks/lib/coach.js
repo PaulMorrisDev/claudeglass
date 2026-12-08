@@ -481,9 +481,22 @@ export function dripHint(earlier, draft, since, answer, ctx, th) {
 }
 
 /**
- * The newest reply: the context it left, when, and how long its cache lives.
- * @typedef {{ctx: number, at: number, ttl: number}} LastReply
+ * The newest reply: the context it left, when, and how long its cache
+ * lives, in seconds. `endsAt`, when Claude Code said when the cache expires
+ * (2.1.333 on), decides when it has gone in place of `at` and `ttl`.
+ * @typedef {{ctx: number, at: number, ttl: number, endsAt?: number|null}} LastReply
  */
+
+/**
+ * True once the cache the newest reply left has gone: past the expiry
+ * Claude Code reported, else more than a lifetime after the reply.
+ * @param {LastReply} last
+ * @param {number} nowS
+ * @returns {boolean}
+ */
+function cacheGone(last, nowS) {
+  return typeof last.endsAt === "number" ? nowS > last.endsAt : nowS - last.at > last.ttl;
+}
 
 /**
  * `status_poll` for a draft that only asks how the work is going while
@@ -496,7 +509,7 @@ export function dripHint(earlier, draft, since, answer, ctx, th) {
  * @returns {Found|null}
  */
 export function pollHint(status, last, nowS, pending) {
-  if (!status || last === null || nowS - last.at > last.ttl || !pending) return null;
+  if (!status || last === null || cacheGone(last, nowS) || !pending) return null;
   return { kind: "status_poll", stake: last.ctx, fields: { ctx: last.ctx } };
 }
 
@@ -516,7 +529,7 @@ export function pollHint(status, last, nowS, pending) {
 export function coldHint(last, nowS, compactedSince, limit, th) {
   if (last === null || last.ctx < th.cold_min_tokens) return null;
   var idle = nowS - last.at;
-  if (idle <= last.ttl || compactedSince) return null;
+  if (!cacheGone(last, nowS) || compactedSince) return null;
   if (limit.stopped && (limit.reset === null || nowS - limit.reset <= last.ttl)) return null;
   var ctx = Math.max(0, last.ctx - th.warm_prefix_tokens);
   return { kind: "cold_return", stake: last.ctx, fields: { idle: idle, ctx: ctx } };

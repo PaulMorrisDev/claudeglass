@@ -49,6 +49,16 @@ export function coldMin(settings: GlassSettings): number {
   return settings.thresholds.cold_min_tokens ?? 100000
 }
 
+/** The cache lifetime, in seconds: the one Claude Code reports (2.1.333 on), else the settings' (5 minutes unless set). */
+export function ttlOf(snap: GlassSnap, settings: GlassSettings): number {
+  return snap.cacheTtl !== null && snap.cacheTtl > 0 ? snap.cacheTtl : settings.ttl
+}
+
+/** The cache as it stands at `now`: by when Claude Code says it expires, else counted from the last request. */
+export function cacheNow(snap: GlassSnap, settings: GlassSettings, now: number): CacheState {
+  return cacheState(snap.lastTs, now, ttlOf(snap, settings), snap.cacheEndsAt)
+}
+
 /** Startup context, conversation, tool output kept and room left, in tokens; null before there are figures. */
 export function partsOf(snap: GlassSnap): Parts | null {
   const reading = snap.reading
@@ -91,7 +101,7 @@ export function sendCostNow(view: View, isWarm: boolean): number {
 }
 
 export function buildView(snap: GlassSnap, settings: GlassSettings, detailed: boolean, now: number, working: boolean): View {
-  const ttl = settings.ttl
+  const ttl = ttlOf(snap, settings)
   const last = snap.reqs[snap.reqs.length - 1]
   const tokens = snap.reading?.tokens ?? last?.ctx ?? 0
   const point = snap.reading?.point ?? 0
@@ -103,7 +113,7 @@ export function buildView(snap: GlassSnap, settings: GlassSettings, detailed: bo
     working,
     ttl,
     rates: ratesFor(settings.models, snap.model),
-    cache: snap.lastTs === null ? null : cacheState(snap.lastTs, now, ttl),
+    cache: snap.lastTs === null ? null : cacheNow(snap, settings, now),
     tokens,
     // Right after a summary the history still ends at the old, large context: no count until the next reply.
     replies: point > 0 && !snap.pendingCompaction ? runway(snap.history, point) : null,

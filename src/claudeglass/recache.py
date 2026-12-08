@@ -144,7 +144,7 @@ from dataclasses import dataclass
 from typing import Callable, Sequence
 
 from .model import Column, EventKind, Section, Table, TranscriptResult, Turn, agent_type_label
-from .pricing import ModelRates, Pricing, ResolvedRates, price_turn
+from .pricing import ModelRates, Pricing, ResolvedRates, default_compact_window, price_turn
 
 #: Bucket labels, in report order. "unknown" covers a turn with no
 #: measurable gap (the transcript's first priced turn, or a timestamp
@@ -161,8 +161,9 @@ SIGNATURES: tuple[str, ...] = ("full-expiry", "prefix-invalidated", "post-compac
 HUGE_CONTEXT_SHARE: float = 0.8
 
 #: Tokens Claude Code keeps free below the window when it summarises: a
-#: session summarises at its window less this (a 400,000 window at about
-#: 367,000; the 1,000,000 default at about 967,000).
+#: session summarises at its window less this (a 400,000 window, the default
+#: on current 1M-context models from Claude Code 2.1.334, at about 367,000;
+#: a whole 1,000,000 window at about 967,000).
 COMPACTION_RESERVE_TOKENS: int = 33_000
 
 #: How far past the shared start (the first call's cache read, ``cr0``) a
@@ -280,8 +281,9 @@ class RecacheThresholds:
             f"A context counts as very large at {HUGE_CONTEXT_SHARE:.0%} of the point where Claude Code "
             "summarises the conversation. "
             f"That point is the session's window less {COMPACTION_RESERVE_TOKENS:,} tokens. The window is "
-            "your auto-compact window setting, or else the model's own context window. "
-            f"A context counts at {self.huge_ctx:,} tokens when neither is known.",
+            "your auto-compact window setting. Without one it is the window Claude Code picks for the model. "
+            "From Claude Code 2.1.334 that is 400,000 on current 1M-context models, else the model's own "
+            f"context window. A context counts at {self.huge_ctx:,} tokens when neither is known.",
         ]
 
 
@@ -505,6 +507,9 @@ class _Record:
     #: The auto-compact window the session ran under, when the caller knew
     #: it (see :meth:`RecacheStats.add`); ``None`` otherwise.
     compact_window: int | None = None
+    #: The Claude Code version the transcript ran (``TranscriptMeta.claude_version``),
+    #: which decides the window Claude Code picks when ``compact_window`` is ``None``.
+    claude_version: str | None = None
 
 
 class RecacheStats:
@@ -548,8 +553,11 @@ class RecacheStats:
         ``compact_window`` is the auto-compact window the transcript's
         session started under (``report._window_at_start``: the
         ``autoCompactWindow`` the snapshot in force when it began sets), or
-        ``None`` when unknown. The huge-context table measures "very large"
-        against the point where that window summarises the conversation.
+        ``None`` when unknown or unset. The huge-context table measures
+        "very large" against the point where that window summarises the
+        conversation, or, with none set, the window Claude Code picks for
+        the turn's model in the transcript's version
+        (``pricing.default_compact_window``).
         """
         self.transcripts += 1
         group = self.group_key(result) if self.group_key is not None else "all"
@@ -572,6 +580,7 @@ class RecacheStats:
                     agent_type=agent_type,
                     group=group,
                     compact_window=compact_window,
+                    claude_version=result.meta.claude_version,
                 )
             )
 
@@ -1165,15 +1174,32 @@ def _by_agent_type_table(records: list[_Record]) -> Table:
     )
 
 
+def window_in_force(record: _Record, pricing: Pricing | None) -> int | None:
+    """The auto-compact window ``record``'s session ran under: the window
+    its config snapshot sets (``compact_window``), else the one Claude Code
+    picks for the turn's model in the transcript's version when that is
+    smaller than the model's own (``pricing.default_compact_window``: 400,000
+    on current 1M models from 2.1.334). ``None`` otherwise: no window is
+    known, or the model's own context window applies."""
+    if record.compact_window is not None:
+        return record.compact_window
+    resolved = pricing.resolve_model(record.turn.model) if pricing is not None else None
+    if resolved is None:
+        return None
+    window = default_compact_window(resolved.rates, record.claude_version)
+    return window if window is not None and window < resolved.rates.context_window_tokens else None
+
+
 def very_large_context_bar(model_window: int | None, compact_window: int | None, fallback: int) -> int:
     """The context size at which a turn counts as very large: the share
     :data:`HUGE_CONTEXT_SHARE` of the point where its session summarises
     the conversation, which is its window less
-    :data:`COMPACTION_RESERVE_TOKENS`. The window is the session's
-    ``autoCompactWindow`` (``compact_window``, never above the model's own
-    window) when the config snapshot sets one, else the model's own
-    context window (``model_window``). ``fallback`` stands in when neither
-    is known."""
+    :data:`COMPACTION_RESERVE_TOKENS`. The window is ``compact_window``
+    (never above the model's own window): the session's ``autoCompactWindow``
+    when the config snapshot sets one, else the window Claude Code picks for
+    the model (``pricing.default_compact_window``). With neither, the
+    model's own context window (``model_window``); ``fallback`` stands in
+    when that is unknown too."""
     if compact_window is not None and model_window is not None:
         window = min(compact_window, model_window)
     elif compact_window is not None:
@@ -1193,13 +1219,16 @@ def _huge_context_table(records: list[_Record], th: RecacheThresholds, pricing: 
     # model's whole context window, which a session that summarises at
     # 367k (autoCompactWindow 400k) can never reach: the metric read near
     # zero by construction. Each turn is now compared to the point where
-    # its own session summarises (very_large_context_bar); a turn whose
-    # model doesn't resolve (or no ``pricing``) and whose session's window
-    # is unknown falls back to th.huge_ctx, same as every turn got before.
+    # its own session summarises (very_large_context_bar): its window
+    # setting, or with none the window Claude Code picks for the model
+    # (400k on current 1M models from 2.1.334, so the default no longer
+    # reads as a 1M window). A turn whose model doesn't resolve (or no
+    # ``pricing``) and whose session's window is unknown falls back to
+    # th.huge_ctx, same as every turn got before.
     def _bar_for(record: _Record) -> int:
         resolved = pricing.resolve_model(record.turn.model) if pricing is not None else None
         model_window = resolved.rates.context_window_tokens if resolved is not None else None
-        return very_large_context_bar(model_window, record.compact_window, th.huge_ctx)
+        return very_large_context_bar(model_window, window_in_force(record, pricing), th.huge_ctx)
 
     all_turns = [r.turn for r in records]
     huge_turns = [r.turn for r in records if r.turn.ctx >= _bar_for(r)]
@@ -1231,8 +1260,9 @@ def _huge_context_table(records: list[_Record], th: RecacheThresholds, pricing: 
             "summarises the conversation. "
             f"That point is the session's window less {COMPACTION_RESERVE_TOKENS:,} tokens. "
             "The window is your auto-compact window setting when the session's config snapshot sets one. "
-            "Otherwise it is the model's own context window. "
-            "That is 1,000,000 tokens for a Claude 5 model with a 1M-token window, and 200,000 otherwise. "
+            "Otherwise it is the window Claude Code picks for the model. From Claude Code 2.1.334 that is "
+            "400,000 tokens on current models with a 1M-token window. Otherwise it is the model's own "
+            "context window: 1,000,000 tokens for a model with a 1M-token window, and 200,000 otherwise. "
             f"A context counts at {th.huge_ctx:,} tokens when neither is known. "
             "This is about keeping context small, not a price rise. "
             "Models from 4.6 on bill the whole 1M-token window at standard rates.",

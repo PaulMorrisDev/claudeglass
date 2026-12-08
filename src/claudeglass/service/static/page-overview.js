@@ -94,7 +94,7 @@ function windowLabel(value) {
 }
 
 // What the window cost, as a clause: dollars on the API, a share of the
-// weekly limit on a Pro or Max plan.
+// weekly limit on a Pro, Max or Ultra plan.
 function spendClause(usd) {
   var amount = money(usd);
   if (!amount) return "nothing was spent";
@@ -1120,7 +1120,7 @@ function renderDetails(container, report) {
       class: "notes",
       id: "overview-billing",
       text:
-        (meta.billing_mode === "subscription" ? "Billing: Pro or Max plan" : "Billing: pay per token (API)") +
+        (meta.billing_mode === "subscription" ? "Billing: Pro, Max or Ultra plan" : "Billing: pay per token (API)") +
         (meta.billing_source ? " (" + meta.billing_source + "). " : ". ") +
         basis,
     })

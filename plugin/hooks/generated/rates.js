@@ -109,6 +109,15 @@ export const RATES = {
       },
       "output": 0.5
     },
+    "claude-mythos-5": {
+      "aliases": [],
+      "cache_read": 1.0,
+      "cache_write_1h": 20.0,
+      "cache_write_5m": 12.5,
+      "context_window_tokens": 1000000,
+      "input": 10.0,
+      "output": 50.0
+    },
     "claude-mythos-5-1": {
       "aliases": [],
       "cache_read": 0.25,
@@ -252,5 +261,5 @@ export const RATES = {
       "output": 10.0
     }
   },
-  "version": "2026-11-12"
+  "version": "2026-12-08"
 };

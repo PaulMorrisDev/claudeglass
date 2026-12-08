@@ -155,7 +155,7 @@ export function currencyAmount(usd) {
 }
 
 // The unit a money column's header carries: "$" on the API, "list-price
-// $" on a Pro or Max plan (the amounts are what the tokens would cost at
+// $" on a Pro, Max or Ultra plan (the amounts are what the tokens would cost at
 // list price, not a bill).
 export function moneyUnit() {
   var currency = state.currency || "USD";
@@ -282,7 +282,7 @@ export function moneyNode(usd, opts) {
 
 // An amount split for a metric tile: the number, its unit in the
 // quieter ink on the line below, and (on a plan) the list-price
-// equivalent as a hint. API: "$12.34". Pro or Max: "3.2%" "of your weekly
+// equivalent as a hint. API: "$12.34". Pro, Max or Ultra: "3.2%" "of your weekly
 // usage limit", or from WEEKS_FROM_SHARE up "2.5" "weeks of your usage
 // limit" (one line in a tile), with "$12.34 list-price equivalent"
 // beneath. opts.like (another amount in USD) picks the form that amount

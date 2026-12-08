@@ -127,7 +127,7 @@ four questions:
 
 | Question | Means |
 |---|---|
-| How do you pay for Claude Code? | `1` for a Pro, Max, Team or Enterprise plan: amounts show as a share of your usage limits. `2` for an API key: amounts show in dollars. With nothing saved yet, Enter asks again; a saved answer is the default |
+| How do you pay for Claude Code? | `1` for a Pro, Max, Ultra, Team or Enterprise plan: amounts show as a share of your usage limits. `2` for an API key: amounts show in dollars. With nothing saved yet, Enter asks again; a saved answer is the default |
 | Connect to Claude Code? `[Y/n]` | Adds a SessionStart hook to Claude Code's `settings.json` that records which settings each session ran with, and a status line if you have none. Skipped when it's already connected |
 | Start it at logon? `[Y/n]` | Registers the dashboard to start when you log on (a Scheduled Task on Windows), because Claude Code deletes transcripts after 30 days. Skipped when it's already running; a logon task whose dashboard doesn't answer is offered a repair instead |
 | Turn on sharper tips? `[y/N]` | Metrics capture at Essentials for 14 days, plus the `/cg-feedback` skill (see "Metrics capture" below). Needs the connection, so it isn't asked if you said no to it. Not asked when capture is already on at another level, which stays as it is |
@@ -257,7 +257,7 @@ diff first. Full detail: [`docs/onboarding.md`](onboarding.md).
   summary can make Claude less thorough. Each change says what it trades
   away. Pick **Since my last change** in the window picker, or look at
   **Your changes**, to check the effect.
-- **Amounts on a Pro or Max plan are list-price equivalents** until the
+- **Amounts on a Pro, Max or Ultra plan are list-price equivalents** until the
   statusline has logged enough usage-limit readings.
 
 `claudeglass changes` prints the same list with everything the

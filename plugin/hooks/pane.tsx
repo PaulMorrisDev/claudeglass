@@ -9,6 +9,7 @@ import { fill } from './lib/text.js'
 import { emptySnap } from './live'
 import { dashboardAddress, render as checkpoint } from './page-checkpoint'
 import { contextLink, render as startup } from './page-instructions'
+import { countOwnCall } from './track'
 import { drawView } from './view'
 import type { View } from './view'
 
@@ -203,6 +204,7 @@ function buildKit($: EngineInterface): PageKit {
     ask: async (model, prompt, maxTokens) => {
       try {
         const answer = await $.model.complete({ model, prompt, maxTokens, effort: 'low', timeoutMs: 60000 })
+        await countOwnCall($, answer, model)
         if (!answer.isAnswered) return { reason: answer.reason }
         return { text: answer.text, input: answer.usage.input_tokens, output: answer.usage.output_tokens }
       } catch {

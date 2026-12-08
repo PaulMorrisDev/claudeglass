@@ -309,9 +309,11 @@ Definitions: [Concepts section 3](concepts.md#3-cache-rebuild-definitions-and-si
 - `recache_huge_context` — turns whose context reached 80% of the
   point where their session summarises, and their share of total
   cache-read volume. That point is the session's window less 33,000
-  tokens: its auto-compact window, else the model's own context window.
-  A turn counts at `huge_ctx` (default 200,000 tokens) when neither is
-  known. A context-hygiene metric, not a pricing surcharge
+  tokens: its auto-compact window, else the window Claude Code picks for
+  the model (`pricing.default_compact_window`: from Claude Code 2.1.334,
+  400,000 on current 1M-context models, else the model's own context
+  window). A turn counts at `huge_ctx` (default 200,000 tokens) when
+  neither is known. A context-hygiene metric, not a pricing surcharge
   (current-generation models bill the full context window at standard
   rates).
 - `recache_by_group` — only with `report --group-by`: the
@@ -2269,8 +2271,12 @@ when the corpus has no top-level transcripts at all.
   window should summarise. Claude Code summarises a constant 33,000 tokens
   below `autoCompactWindow` (400,000 fires at 367,000), so the implied
   buffer is the configured window minus the observed threshold (about
-  33,000; the model's window minus the threshold only when no window is
-  configured), and the drift is measured against the window minus 33,000
+  33,000). With no window configured it is the window Claude Code picks
+  for the model minus the threshold (from Claude Code 2.1.334, 400,000 on
+  current 1M-context models) when the summaries fit that window, and the
+  model's window minus the threshold otherwise. The configured window
+  includes one `/autocompact` saved for the project's main model in
+  `modelSettings`. The drift is measured against the window minus 33,000
   (`null` when either figure is unavailable). Only summaries from sessions
   that started under the configured window are compared with it: a
   session that ran under an older setting is not evidence about the

@@ -1430,3 +1430,60 @@ def test_a_view_covers_several_projects_by_project_not_by_drive_letter_key():
     # An all-projects view covers every project the store knows, whatever the window holds.
     assert snap_mod.several_in_view(["C--Dev-alpha"], canonical, all_projects=True)
     assert not snap_mod.several_in_view(["C--Dev-alpha"], snap_mod.canonical_project_keys(["C--Dev-alpha"]), all_projects=True)
+
+
+# -- a window saved for one model (/autocompact) -------------------------------
+
+
+def test_a_window_saved_for_the_sessions_model_beats_the_flat_setting_in_the_same_file():
+    snap = _schema2_snapshot(
+        effective={"autoCompactWindow": 300_000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 1_000_000}}},
+        effective_provenance={"autoCompactWindow": "user", "modelSettings": "user"},
+    )
+
+    assert snap_mod.auto_compact_window(snap, "claude-opus-5-5") == 1_000_000
+    # A dated or [1m] spelling of the model is the same entry.
+    assert snap_mod.auto_compact_window(snap, "claude-opus-5-5-20261101") == 1_000_000
+    # Another model, or no model, reads the flat setting.
+    assert snap_mod.auto_compact_window(snap, "claude-sonnet-5-5") == 300_000
+    assert snap_mod.auto_compact_window(snap) == 300_000
+
+
+def test_auto_saved_for_a_model_means_claude_code_picks_the_window():
+    snap = _schema2_snapshot(
+        effective={"autoCompactWindow": 300_000, "modelSettings": {"claude-fable-5-2": {"autoCompactWindow": "auto"}}},
+        effective_provenance={"autoCompactWindow": "user", "modelSettings": "user"},
+    )
+
+    assert snap_mod.auto_compact_window(snap, "claude-fable-5-2") is None
+    assert snap_mod.model_compact_window_setting(snap, "claude-fable-5-2") == "auto"
+
+
+def test_a_flat_window_in_a_higher_file_beats_a_models_own_window_in_a_lower_one():
+    snap = _schema2_snapshot(
+        effective={"autoCompactWindow": 250_000, "modelSettings": {"opus": {"autoCompactWindow": 1_000_000}}},
+        effective_provenance={"autoCompactWindow": "managed", "modelSettings": "user"},
+    )
+
+    assert snap_mod.auto_compact_window(snap, "claude-opus-5-5") == 250_000
+
+
+def test_a_models_window_from_a_bare_alias_key_applies_to_that_family():
+    snap = _schema2_snapshot(
+        effective={"modelSettings": {"opus": {"autoCompactWindow": 500_000}}},
+        effective_provenance={"modelSettings": "user"},
+    )
+
+    assert snap_mod.auto_compact_window(snap, "claude-opus-5-5") == 500_000
+    assert snap_mod.auto_compact_window(snap, "claude-sonnet-5-5") is None
+
+
+def test_the_env_variable_still_beats_a_models_own_window():
+    snap = _schema2_snapshot(
+        effective={"modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 1_000_000}}},
+        effective_provenance={"modelSettings": "user"},
+        env_names=["CLAUDE_CODE_AUTO_COMPACT_WINDOW"],
+        env_numeric_caps={"CLAUDE_CODE_AUTO_COMPACT_WINDOW": 400_000},
+    )
+
+    assert snap_mod.auto_compact_window(snap, "claude-opus-5-5") == 400_000

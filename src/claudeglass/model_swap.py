@@ -51,7 +51,7 @@ existing "fable(3) > opus(2) > sonnet(1) > haiku(0)" family-substring
 ranking rather than inventing a cost-derived ordering of its own. Each
 family's bare alias (``"fable"``/``"opus"``/``"sonnet"``/``"haiku"``)
 resolves in ``pricing.toml`` to that family's current model
-(``claude-fable-5-1``, ``claude-opus-5-5``, ``claude-sonnet-5-5`` and
+(``claude-fable-5-2``, ``claude-opus-5-5``, ``claude-sonnet-5-5`` and
 ``claude-haiku-5-5`` today — newer than two of the four the
 work order names as "at minimum" present, ``claude-opus-5`` and
 ``claude-sonnet-5``, which stay priced), so "one tier down" is resolved

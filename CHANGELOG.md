@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Mythos 5 has a rate card row**, at Fable 5's list prices. Mythos 5 and
+  Fable 5 now carry the 1.1x US data-residency rate the other Mythos and
+  Fable models have.
+- **The rate card says which models Claude Code gives a 400,000-token
+  auto-compact window** (`auto_compact_window_tokens`): the Mythos and
+  Fable models, Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5.
+- **The mod reads when the prompt cache expires, from Claude Code 2.1.333
+  on.** The cache clock, the cold-start warning and the coaching hints go
+  by it. On earlier versions the mod still works it out from the time
+  since the last reply.
+- **The mod's manifest names the Claude Code versions it runs on**
+  (`engines`: 2.1.286 or later), which Claude Code 2.1.323 and later read.
+- **`easel`, Claude Code's chart tool (2.1.330 on), is listed with the
+  desktop app's built-in servers** on the tool search card, with the
+  automatic charts switch in `/config` (not verified). A terminal session
+  is offered it too, and there it is still of unknown kind.
+
+### Changed
+
+- **`DISABLE_NON_ESSENTIAL_MODEL_CALLS` is gone from profiles and config
+  snapshots**, because Claude Code 2.1.339 doesn't read it. A profile that
+  sets it is now refused as "not an allowed environment variable name":
+  delete the line.
+- **A session with no auto-compact window set counts the one Claude Code
+  picks for its model.** From Claude Code 2.1.334 that is 400,000 tokens
+  on current 1M-context models, so they summarise at about 367,000, not
+  967,000. Re-cache's very large contexts, the scorecard's context bands
+  and Context budget's auto-compact table go by each session's model and
+  Claude Code version. Claude Code rolled the change out gradually, so
+  Context budget uses it only where a project's summaries fit it.
+- **A window saved for one model with `/autocompact` counts**
+  (`modelSettings.<model>.autoCompactWindow`), in the compaction what-if
+  too. `CLAUDE_CODE_AUTO_COMPACT_WINDOW` still wins over it.
+- **The config hook keeps a numeric environment variable set with a `k`
+  or `M` suffix** (`400k`, `1M`), as Claude Code reads it from 2.1.339
+  (2.1.304 for `CLAUDE_CODE_AUTO_COMPACT_WINDOW`). Before, such a value
+  was dropped.
+- **A model id Claude Code doesn't recognise is assumed to have a 1M
+  window**, as Claude Code assumes from 2.1.323. It was 200,000.
+- **The status line's "Used" is a share of the auto-compact window from
+  Claude Code 2.1.336**, as `/context` shows it, and of the whole context
+  window before. Context budget's "Context used, as reported by Claude
+  Code" table says so.
+- **Plans are named Pro, Max or Ultra**, and "extra usage credits" are now
+  "usage credits", as Claude Code names them. Onboarding takes `ultra` as
+  a subscription.
+- **The fast-mode notes are current.** Opus 4.8's fast mode was removed on
+  2026-11-30, and its fast rates stay only for older transcripts.
+- **The mod's "+$" for a reply leaves out the mod's own model calls**,
+  which Claude Code 2.1.325 and later add to the session's cost.
+- **The README's tested range is Claude Code 2.1.260 to 2.1.339.**
+
+The config hook changed: `update` brings it up to date, after asking.
+Until then, a window saved for one model and a `k` or `M` value aren't
+kept.
+
+### Fixed
+
+- **A usage-limit stop worded "5-hour limit" (Claude Code 2.1.312 on) or
+  "Fable limit" counts as a usage-limit stop.** Each was an
+  `other_api_error`. The cold-start coaching note treats one as it treats
+  the older wording.
+- **`api-request-route`, `data-flow-records` and `derived-from` lines are
+  skipped**, where they were counted as unrecognised line types.
+- **The `PreSkillShellCommand`, `UserPromptExpansion` and `Interrupt` hook
+  events keep their names**, where they were counted as "other".
+
+Transcripts are read again once (`PARSER_VERSION` 54).
+
 ## [0.17.0] - 2026-11-14
 
 ### Added

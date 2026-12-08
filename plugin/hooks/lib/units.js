@@ -1,7 +1,7 @@
 /* claudeglass mod: lib/units.js
  *
  * Amounts in the units that matter for the billing mode. A pay-per-token
- * (API) user sees dollars; a Pro or Max user sees a share of the weekly
+ * (API) user sees dollars; a Pro, Max or Ultra user sees a share of the weekly
  * usage limit, or the list-price dollars when that share isn't known yet.
  * Mirrors units.Units.money / money_text / money_cell (src/claudeglass/
  * units.py) and render/tables.py format_cell ("money" and "pct"), the same
